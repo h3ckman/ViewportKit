@@ -11,6 +11,7 @@ struct ContentView: View {
     @State private var selection: ModelFile?
     @State private var importing = false
     @State private var failure: String?
+    @State private var benchmarking = ProcessInfo.processInfo.arguments.contains("-benchmark")
 
     var body: some View {
         NavigationSplitView {
@@ -22,6 +23,7 @@ struct ContentView: View {
             .navigationTitle("Models")
             .toolbar {
                 Button("Open", systemImage: "folder") { importing = true }
+                Button("Renderer Benchmark", systemImage: "stopwatch") { benchmarking = true }
             }
             .fileImporter(isPresented: $importing, allowedContentTypes: ModelFile.contentTypes) { result in
                 do {
@@ -30,6 +32,12 @@ struct ContentView: View {
                     selection = file
                 } catch {
                     failure = error.localizedDescription
+                }
+            }
+            .fullScreenCover(isPresented: $benchmarking) {
+                NavigationStack {
+                    RendererBenchmark()
+                        .toolbar { Button("Done") { benchmarking = false } }
                 }
             }
             .alert("Can't Open the File", isPresented: .constant(failure != nil)) {

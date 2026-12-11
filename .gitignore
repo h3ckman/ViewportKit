@@ -10,3 +10,4 @@ rust/fuzz/target/
 rust/fuzz/corpus/
 rust/fuzz/artifacts/
 Examples/*/Configuration/Team.local.xcconfig
+rust/target-s/

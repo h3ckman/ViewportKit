@@ -78,14 +78,27 @@ struct USDZExportTests {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("viewportkit-\(UUID()).usdz")
         defer { try? FileManager.default.removeItem(at: url) }
         try cube.writeUSDZ(to: url)
-        let checker = Process()
-        checker.executableURL = URL(fileURLWithPath: "/usr/bin/usdchecker")
-        checker.arguments = ["--arkit", url.path]
-        checker.standardOutput = FileHandle.nullDevice
-        checker.standardError = FileHandle.nullDevice
-        try checker.run()
+        // Starting a process now and then fails with EFAULT while other tests run in parallel
+        // (Foundation's spawn, not the file); a fresh process on a second try starts.
+        var started: (Process, Pipe)?
+        for attempt in 1...3 where started == nil {
+            let checker = Process()
+            checker.executableURL = URL(fileURLWithPath: "/usr/bin/usdchecker")
+            checker.arguments = ["--arkit", url.path]
+            let output = Pipe()
+            checker.standardOutput = output
+            checker.standardError = output
+            do {
+                try checker.run()
+                started = (checker, output)
+            } catch let error as NSError where error.domain == NSPOSIXErrorDomain && error.code == Int(EFAULT) && attempt < 3 {
+                continue
+            }
+        }
+        let (checker, output) = try #require(started)
+        let report = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         checker.waitUntilExit()
-        #expect(checker.terminationStatus == 0)
+        #expect(checker.terminationStatus == 0, "usdchecker: \(report)")
         #endif
     }
 

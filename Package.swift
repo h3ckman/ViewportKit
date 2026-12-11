@@ -52,6 +52,24 @@ func rustReaders() -> (targets: [Target], dependencies: [Target.Dependency]) {
 
 let rust = rustReaders()
 
+// The wgpu renderer (rust/crates/viewportkit-render): ViewportKitWGPU draws a ModelScene with it
+// when scripts/build-render.sh has built the XCFramework, and is empty otherwise.
+func wgpuRenderer() -> (products: [Product], targets: [Target]) {
+    #if canImport(Darwin)
+    let built = FileManager.default.fileExists(atPath: Context.packageDirectory + "/rust/build/ViewportKitRenderFFI.xcframework")
+    let binary: [Target] = built ? [.binaryTarget(name: "ViewportKitRenderFFI", path: "rust/build/ViewportKitRenderFFI.xcframework")] : []
+    let ffi: [Target.Dependency] = built ? ["ViewportKitRenderFFI"] : []
+    return ([.library(name: "ViewportKitWGPU", targets: ["ViewportKitWGPU"])],
+            binary + [.target(name: "ViewportKitWGPU",
+                              dependencies: ["ViewportKit", "ViewportKitFormats", "ViewportKitRealityKit"] + ffi,
+                              linkerSettings: [.linkedFramework("Metal"), .linkedFramework("QuartzCore")])])
+    #else
+    return ([], [])
+    #endif
+}
+
+let wgpu = wgpuRenderer()
+
 let package = Package(
     name: "ViewportKit",
     defaultLocalization: "en",
@@ -59,7 +77,7 @@ let package = Package(
     products: [
         .library(name: "ViewportKit", targets: ["ViewportKit"]),
         .library(name: "ViewportKitFormats", targets: ["ViewportKitFormats"]),
-    ] + realityKitProducts,
+    ] + realityKitProducts + wgpu.products,
     targets: [
         .target(name: "ViewportKit", exclude: appleExcludes, resources: appleResources),
         .testTarget(name: "ViewportKitTests", dependencies: ["ViewportKit"]),
@@ -67,5 +85,5 @@ let package = Package(
         // readers otherwise, Model I/O for USD.
         .target(name: "ViewportKitFormats", dependencies: ["ViewportKit"] + rust.dependencies),
         .testTarget(name: "ViewportKitFormatsTests", dependencies: ["ViewportKitFormats"]),
-    ] + rust.targets + realityKitTargets
+    ] + rust.targets + realityKitTargets + wgpu.targets
 )
