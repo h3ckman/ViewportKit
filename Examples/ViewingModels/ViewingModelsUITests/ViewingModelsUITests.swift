@@ -76,9 +76,14 @@ final class ViewingModelsUITests: XCTestCase {
         let view = app.descendants(matching: .any).matching(NSPredicate(format: "label == '3D View'")).firstMatch
         XCTAssertTrue(view.waitForExistence(timeout: timeout), "\(name)'s 3D view appears")
         // The Share button is there from the start and is enabled once the model is ready.
-        let share = app.buttons["Share"].firstMatch
-        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: share)
-        XCTAssertEqual(XCTWaiter().wait(for: [ready], timeout: timeout), .completed, "\(name) can be shared")
+        let share = app.buttons.matching(NSPredicate(format: "identifier == 'Share' AND enabled == true")).firstMatch
+        if !share.waitForExistence(timeout: timeout) {
+            let tree = XCTAttachment(string: app.debugDescription)
+            tree.name = "Elements when \(name) couldn't be shared"
+            tree.lifetime = .keepAlways
+            add(tree)
+            XCTFail("\(name) can be shared")
+        }
         return Date().timeIntervalSince(start)
     }
 

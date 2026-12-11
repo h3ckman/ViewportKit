@@ -52,6 +52,7 @@ struct PlateScreen: View {
                 .disabled(!scene.canRedo)
             ShareLink(item: scene.export(named: file.name), preview: SharePreview(file.name))
                 .disabled(!isReady)
+                .accessibilityIdentifier("Share")
         }
     }
 
