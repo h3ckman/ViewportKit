@@ -300,6 +300,8 @@ fn parse_model(tree: &Node) -> Result<Model> {
 struct Package {
     archive: zip::ZipArchive<Cursor<Vec<u8>>>,
     models: HashMap<String, Model>,
+    /// The most bytes one part may inflate to: the sizes in a ZIP header can't be trusted.
+    limit: u64,
 }
 
 impl Package {
@@ -311,14 +313,21 @@ impl Package {
                 .is_some_and(|n| n == name || n.eq_ignore_ascii_case(name))
         });
         let Some(index) = found else { return Ok(None) };
-        let mut entry = self
+        let entry = self
             .archive
             .by_index(index)
             .map_err(|e| crate::FormatError::Malformed(format!("ZIP: {e}")))?;
-        let mut bytes = Vec::with_capacity(entry.size() as usize);
+        if entry.size() > self.limit {
+            return malformed(format!("a part of {} bytes", entry.size()));
+        }
+        let mut bytes = Vec::new();
         entry
+            .take(self.limit + 1)
             .read_to_end(&mut bytes)
             .map_err(|e| crate::FormatError::Malformed(format!("ZIP: {e}")))?;
+        if bytes.len() as u64 > self.limit {
+            return malformed("a part larger than its header says");
+        }
         Ok(Some(bytes))
     }
 
@@ -345,6 +354,8 @@ pub fn read(data: &[u8], options: &ReadOptions) -> Result<Mesh> {
     let mut package = Package {
         archive,
         models: HashMap::new(),
+        // About 200 bytes of XML per triangle, and never less than 64 MiB.
+        limit: options.maximum_triangles.saturating_mul(200).max(64 << 20),
     };
     let mut root = "/3D/3dmodel.model".to_string();
     if let Some(rels) = package.file("_rels/.rels")? {

@@ -169,6 +169,19 @@ pub fn read(data: &[u8], options: &ReadOptions) -> Result<Mesh> {
         } else {
             255.0
         };
+        // Every element with properties takes at least a byte, so a count beyond the bytes left
+        // is a lie; elements without properties carry nothing to read.
+        if element.properties.is_empty() {
+            continue;
+        }
+        if element.count > data.len().saturating_sub(source.offset) {
+            return malformed(format!(
+                "{} {} elements in {} bytes",
+                element.count,
+                element.name,
+                data.len()
+            ));
+        }
         for _ in 0..element.count {
             let mut values: HashMap<&str, f64> = HashMap::new();
             let mut list: Vec<f64> = Vec::new();

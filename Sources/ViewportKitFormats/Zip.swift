@@ -150,7 +150,7 @@ enum Inflate {
     static func decompress(_ input: [UInt8], expectedSize: Int = 0) throws -> [UInt8] {
         var bits = Bits(bytes: input)
         var output: [UInt8] = []
-        output.reserveCapacity(expectedSize)
+        output.reserveCapacity(min(max(expectedSize, 0), 64 << 20))  // header sizes can't be trusted
         var last = false
         while !last {
             last = try bits.take(1) == 1

@@ -71,6 +71,11 @@ enum PLYReader {
         var source = Source(bytes: bytes, offset: bodyStart, encoding: encoding)
 
         for element in elements {
+            // Elements with properties take at least a byte each; ones without carry nothing.
+            if element.properties.isEmpty { continue }
+            guard element.count <= source.reader.remaining else {
+                throw ViewportFormatError.malformed("\(element.count) \(element.name) elements in \(bytes.count) bytes")
+            }
             let names = element.properties.map(\.name)
             let hasNormals = ["nx", "ny", "nz"].allSatisfy(names.contains)
             let hasColors = ["red", "green", "blue"].allSatisfy(names.contains)

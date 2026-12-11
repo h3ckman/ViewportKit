@@ -189,3 +189,52 @@ fn conformance_suite() {
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
+
+/// Found by fuzzing: a 3MF whose ZIP headers claim a huge part must fail, not allocate it.
+#[test]
+fn zip_sizes_are_not_trusted() {
+    let mut data = std::fs::read(spec().join("fixtures/pair-inches.3mf")).unwrap();
+    // Every header (local and central) for every entry claims 4 GB uncompressed.
+    let mut i = 0;
+    while i + 30 < data.len() {
+        let signature = u32::from_le_bytes([data[i], data[i + 1], data[i + 2], data[i + 3]]);
+        let at = match signature {
+            0x0403_4B50 => Some(i + 22),
+            0x0201_4B50 => Some(i + 24),
+            _ => None,
+        };
+        if let Some(at) = at {
+            data[at..at + 4].copy_from_slice(&0xFFFF_FFF0u32.to_le_bytes());
+        }
+        i += 1;
+    }
+    let result = read(
+        &data,
+        Format::ThreeMf,
+        &ReadOptions::default(),
+        &viewportkit_formats::NoResources,
+    );
+    assert!(
+        matches!(result, Err(FormatError::Malformed(_))),
+        "{result:?}"
+    );
+}
+
+/// Found by fuzzing: a PLY header can promise billions of elements; it must fail at once.
+#[test]
+fn ply_counts_are_not_trusted() {
+    let started = std::time::Instant::now();
+    for header in [
+        "ply\nformat ascii 1.0\nelement vertex 4000000000\nproperty float x\nend_header\n1 2 3\n",
+        "ply\nformat binary_little_endian 1.0\nelement nothing 4000000000\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\nend_header\n",
+    ] {
+        let result = read(
+            header.as_bytes(),
+            Format::Ply,
+            &ReadOptions::default(),
+            &viewportkit_formats::NoResources,
+        );
+        assert!(result.is_err(), "{result:?}");
+    }
+    assert!(started.elapsed().as_secs() < 1);
+}
