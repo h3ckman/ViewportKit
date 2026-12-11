@@ -12,14 +12,26 @@
 		5C0000000000000000000103 /* ViewportKitRealityKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5C0000000000000000000203 /* ViewportKitRealityKit */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		5C0000000000000000000D01 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5C0000000000000000000A01 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5C0000000000000000000701;
+			remoteInfo = ViewingModels;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
 		5C0000000000000000000301 /* ViewingModels.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ViewingModels.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5C0000000000000000000304 /* ViewingModelsUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ViewingModelsUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		5C0000000000000000000302 /* SampleCode.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = SampleCode.xcconfig; sourceTree = "<group>"; };
 		5C0000000000000000000303 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		5C0000000000000000000401 /* ViewingModels */ = {isa = PBXFileSystemSynchronizedRootGroup; path = ViewingModels; sourceTree = "<group>"; };
+		5C0000000000000000000402 /* ViewingModelsUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = ViewingModelsUITests; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -33,6 +45,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5C0000000000000000000502 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -42,6 +61,7 @@
 				5C0000000000000000000303 /* README.md */,
 				5C0000000000000000000401 /* ViewingModels */,
 				5C0000000000000000000602 /* Configuration */,
+				5C0000000000000000000402 /* ViewingModelsUITests */,
 				5C0000000000000000000603 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -58,6 +78,7 @@
 			isa = PBXGroup;
 			children = (
 				5C0000000000000000000301 /* ViewingModels.app */,
+				5C0000000000000000000304 /* ViewingModelsUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -90,6 +111,27 @@
 			productReference = 5C0000000000000000000301 /* ViewingModels.app */;
 			productType = "com.apple.product-type.application";
 		};
+		5C0000000000000000000702 /* ViewingModelsUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5C0000000000000000000903 /* Build configuration list for PBXNativeTarget "ViewingModelsUITests" */;
+			buildPhases = (
+				5C0000000000000000000803 /* Sources */,
+				5C0000000000000000000502 /* Frameworks */,
+				5C0000000000000000000804 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				5C0000000000000000000D02 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				5C0000000000000000000402 /* ViewingModelsUITests */,
+			);
+			name = ViewingModelsUITests;
+			productName = ViewingModelsUITests;
+			productReference = 5C0000000000000000000304 /* ViewingModelsUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -99,6 +141,11 @@
 				BuildIndependentTargetsInParallel = 1;
 				LastSwiftUpdateCheck = 2720;
 				LastUpgradeCheck = 2720;
+				TargetAttributes = {
+					5C0000000000000000000702 = {
+						TestTargetID = 5C0000000000000000000701;
+					};
+				};
 			};
 			buildConfigurationList = 5C0000000000000000000902 /* Build configuration list for PBXProject "ViewingModels" */;
 			developmentRegion = en;
@@ -118,11 +165,19 @@
 			projectRoot = "";
 			targets = (
 				5C0000000000000000000701 /* ViewingModels */,
+				5C0000000000000000000702 /* ViewingModelsUITests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		5C0000000000000000000804 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		5C0000000000000000000802 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -133,6 +188,13 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		5C0000000000000000000803 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		5C0000000000000000000801 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -142,7 +204,49 @@
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		5C0000000000000000000D02 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5C0000000000000000000701 /* ViewingModels */;
+			targetProxy = 5C0000000000000000000D01 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
+		5C0000000000000000000C05 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5C0000000000000000000302 /* SampleCode.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "org.viewportkit.samples.ViewingModelsUITests$(SAMPLE_CODE_DISAMBIGUATOR)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = ViewingModels;
+			};
+			name = Debug;
+		};
+		5C0000000000000000000C06 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5C0000000000000000000302 /* SampleCode.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "org.viewportkit.samples.ViewingModelsUITests$(SAMPLE_CODE_DISAMBIGUATOR)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = ViewingModels;
+			};
+			name = Release;
+		};
 		5C0000000000000000000C01 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 5C0000000000000000000302 /* SampleCode.xcconfig */;
@@ -240,6 +344,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		5C0000000000000000000903 /* Build configuration list for PBXNativeTarget "ViewingModelsUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5C0000000000000000000C05 /* Debug */,
+				5C0000000000000000000C06 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		5C0000000000000000000901 /* Build configuration list for PBXNativeTarget "ViewingModels" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
