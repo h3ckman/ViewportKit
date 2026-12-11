@@ -42,6 +42,8 @@ const SAMPLE_COUNT: u32 = 4;
 /// The device, the queue and the frame bind group layout every layer's pipelines start from.
 /// Make one per process and share it.
 pub struct Context {
+    // Surfaces are made from it on Apple platforms; elsewhere, so far, only offscreen targets.
+    #[cfg_attr(not(target_vendor = "apple"), allow(dead_code))]
     pub(crate) instance: wgpu::Instance,
     adapter: wgpu::Adapter,
     device: wgpu::Device,

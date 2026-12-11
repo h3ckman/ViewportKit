@@ -70,8 +70,8 @@ fn sphere(radius: f32) -> (Vec<f32>, Vec<f32>, Vec<u32>) {
 
 fn frame() -> FrameInput {
     let view = Mat4::look_at_rh(
-        Vec3::new(100.0, -80.0, 150.0),
-        Vec3::new(100.0, 100.0, 10.0),
+        Vec3::new(110.0, -170.0, 230.0),
+        Vec3::new(110.0, 100.0, 0.0),
         Vec3::Z,
     );
     let projection = Mat4::perspective_rh(40f32.to_radians(), 1.0, 1.0, 2000.0);

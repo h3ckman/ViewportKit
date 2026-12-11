@@ -10,7 +10,9 @@
 //! Z up; colours are linear RGBA.
 
 use std::cell::RefCell;
-use std::ffi::{CString, c_char, c_void};
+#[cfg(target_vendor = "apple")]
+use std::ffi::c_void;
+use std::ffi::{CString, c_char};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use crate::{Context, Error, FrameInput, HandleShape, Pick, Scene, Target};

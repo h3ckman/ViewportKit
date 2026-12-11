@@ -164,8 +164,8 @@ public final class WGPUPlateRenderer {
         for object in scene.objects {
             if parts[object.id] == nil { upload(object, context: context) }
             var flags: UInt32 = 0
-            if scene.selection == object.id { flags |= VKR_FLAG_SELECTED }
-            if scene.hovered == .object(object.id) { flags |= VKR_FLAG_HOVERED }
+            if scene.selection == object.id { flags |= UInt32(VKR_FLAG_SELECTED) }
+            if scene.hovered == .object(object.id) { flags |= UInt32(VKR_FLAG_HOVERED) }
             var matrix = object.transform.matrix
             for (part, id) in zip(object.mesh.parts, parts[object.id] ?? []) {
                 var color = part.color ?? SIMD4(0.55, 0.62, 0.72, 1)
@@ -231,13 +231,13 @@ public final class WGPUPlateRenderer {
                     guard let (a, b) = layout.segment(kind) else { continue }
                     let turn: Float = kind == .moveX ? 0 : .pi / 2
                     let m = translation((a + b) / 2) * rotationZ(turn) * scale(SIMD3(repeating: layout.arm))
-                    handles.append(VKRHandle(m, shape: VKR_HANDLE_ARROW, color: color(kind == .moveX ? SIMD3(0.9, 0.15, 0.1) : SIMD3(0.15, 0.75, 0.2))))
+                    handles.append(VKRHandle(m, shape: UInt32(VKR_HANDLE_ARROW), color: color(kind == .moveX ? SIMD3(0.9, 0.15, 0.1) : SIMD3(0.15, 0.75, 0.2))))
                 case .rotateZ:
                     let m = translation(layout.ringCenter) * scale(SIMD3(layout.ringRadius, layout.ringRadius, layout.arm))
-                    handles.append(VKRHandle(m, shape: VKR_HANDLE_RING, color: color(SIMD3(0.15, 0.4, 1))))
+                    handles.append(VKRHandle(m, shape: UInt32(VKR_HANDLE_RING), color: color(SIMD3(0.15, 0.4, 1))))
                 case .scaleUniform:
                     let m = translation(layout.knob) * scale(SIMD3(repeating: layout.arm * 0.16))
-                    handles.append(VKRHandle(m, shape: VKR_HANDLE_SPHERE, color: color(SIMD3(1, 0.8, 0.1))))
+                    handles.append(VKRHandle(m, shape: UInt32(VKR_HANDLE_SPHERE), color: color(SIMD3(1, 0.8, 0.1))))
                 }
             }
         }
