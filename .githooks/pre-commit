@@ -1,0 +1,19 @@
+#!/bin/sh
+# SPDX-License-Identifier: MPL-2.0
+# Before each commit: the docs check (forge tools/docs/check.py; broken links and merge markers
+# stop the commit, the rest only warns) and, when it's installed, gitleaks on the staged changes.
+# Turn it on once per repo: git config core.hooksPath .githooks
+root=$(git rev-parse --show-toplevel) || exit 1
+main=$(cd "$(git rev-parse --git-common-dir)/.." && pwd)
+check=${FORGE_DOCS_CHECK:-"$main/../forge/tools/docs/check.py"}
+if [ -f "$check" ]; then
+  python3 "$check" "$root" --staged || {
+    echo "pre-commit: fix the errors above (warnings don't block)." >&2
+    exit 1
+  }
+else
+  echo "pre-commit: docs check not found at $check (clone forge beside this repo, or set FORGE_DOCS_CHECK); skipped." >&2
+fi
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks git --pre-commit --staged --redact --no-banner "$root" || exit 1
+fi
