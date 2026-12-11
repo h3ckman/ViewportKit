@@ -84,7 +84,7 @@ public enum ModelHandle: String, Hashable, Sendable, CaseIterable {
 public enum ModelTool: String, Hashable, Sendable, CaseIterable {
     case move, rotate, scale
 
-    var handles: [ModelHandle] {
+    package var handles: [ModelHandle] {
         switch self {
         case .move: [.moveX, .moveY]
         case .rotate: [.rotateZ]
@@ -145,8 +145,10 @@ public final class ModelScene {
 
     /// The camera last drawn from and the view's size (for handles sized in points).
     @ObservationIgnored public private(set) var camera = ViewportCamera(target: .zero, distance: 100)
-    @ObservationIgnored var viewSize = CGSize(width: 1, height: 1)
-    @ObservationIgnored var onDraw: (@MainActor (ViewportCamera) -> Void)?
+    @ObservationIgnored package var viewSize = CGSize(width: 1, height: 1)
+    @ObservationIgnored package var onDraw: (@MainActor (ViewportCamera) -> Void)?
+    /// Answers picking instead of the ray cast over every triangle (a renderer that picks on the GPU).
+    @ObservationIgnored package var objectPicker: (@MainActor (CGPoint, ViewportCamera, CGSize) -> (id: ModelObject.ID, point: SIMD3<Float>)?)?
 
     @ObservationIgnored private var drag: Drag?
     @ObservationIgnored private var undoStack: [Change] = []
@@ -252,6 +254,7 @@ public final class ModelScene {
 
     /// The object under a screen point and the surface point hit, nearest first.
     public func object(at point: CGPoint, camera: ViewportCamera, in size: CGSize) -> (id: ModelObject.ID, point: SIMD3<Float>)? {
+        if let objectPicker { return objectPicker(point, camera, size) }
         let ray = camera.ray(through: point, in: size)
         var best: (ModelObject.ID, SIMD3<Float>, Float)?
         for object in objects {
@@ -298,17 +301,17 @@ public final class ModelScene {
     // MARK: Handles
 
     /// Handle geometry for the selected object, in the world, sized for `camera` and `size`.
-    struct HandleLayout {
-        var center: SIMD3<Float>
+    package struct HandleLayout {
+        package var center: SIMD3<Float>
         /// Millimeters per 84-point arm at the object's depth.
-        var arm: Float
-        var half: SIMD3<Float>
+        package var arm: Float
+        package var half: SIMD3<Float>
 
         static let armPoints: Float = 84
         static let touchRadius: CGFloat = 22
         static let shapeRadius: CGFloat = 8
 
-        func segment(_ handle: ModelHandle) -> (SIMD3<Float>, SIMD3<Float>)? {
+        package func segment(_ handle: ModelHandle) -> (SIMD3<Float>, SIMD3<Float>)? {
             switch handle {
             case .moveX:
                 let start = half.x + arm * 0.15
@@ -321,9 +324,9 @@ public final class ModelScene {
             }
         }
 
-        var ringRadius: Float { max(simd_length(SIMD2(half.x, half.y)), 1) + arm * 0.25 }
-        var ringCenter: SIMD3<Float> { SIMD3(center.x, center.y, center.z - half.z) }
-        var knob: SIMD3<Float> { center + SIMD3(half.x, -half.y, half.z) + SIMD3(1, -1, 1) * (arm * 0.2) }
+        package var ringRadius: Float { max(simd_length(SIMD2(half.x, half.y)), 1) + arm * 0.25 }
+        package var ringCenter: SIMD3<Float> { SIMD3(center.x, center.y, center.z - half.z) }
+        package var knob: SIMD3<Float> { center + SIMD3(half.x, -half.y, half.z) + SIMD3(1, -1, 1) * (arm * 0.2) }
 
         func ringPoints(_ count: Int = 64) -> [SIMD3<Float>] {
             (0..<count).map { k in
@@ -333,7 +336,7 @@ public final class ModelScene {
         }
     }
 
-    func handleLayout(camera: ViewportCamera, in size: CGSize) -> HandleLayout? {
+    package func handleLayout(camera: ViewportCamera, in size: CGSize) -> HandleLayout? {
         guard isEditable, let id = selection, let object = self[id] else { return nil }
         let box = object.bounds
         let depth = max(camera.depth(of: box.center), 1)

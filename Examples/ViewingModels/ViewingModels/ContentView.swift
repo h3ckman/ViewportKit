@@ -11,7 +11,8 @@ struct ContentView: View {
     @State private var selection: ModelFile?
     @State private var importing = false
     @State private var failure: String?
-    @State private var benchmarking = false
+    @State private var benchmarking = ProcessInfo.processInfo.arguments.contains("-benchmark")
+    @State private var measuringLoads = false
 
     var body: some View {
         NavigationSplitView {
@@ -23,14 +24,15 @@ struct ContentView: View {
             .navigationTitle("Models")
             .toolbar {
                 Button("Open", systemImage: "folder") { importing = true }
-                Button("Benchmark", systemImage: "stopwatch") { benchmarking = true }
+                Button("Benchmark", systemImage: "timer") { measuringLoads = true }
+                Button("Renderer Benchmark", systemImage: "stopwatch") { benchmarking = true }
             }
-            .sheet(isPresented: $benchmarking) {
+            .sheet(isPresented: $measuringLoads) {
                 NavigationStack {
                     BenchmarkScreen()
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
-                                Button("Done") { benchmarking = false }
+                                Button("Done") { measuringLoads = false }
                             }
                         }
                 }
@@ -42,6 +44,12 @@ struct ContentView: View {
                     selection = file
                 } catch {
                     failure = error.localizedDescription
+                }
+            }
+            .fullScreenCover(isPresented: $benchmarking) {
+                NavigationStack {
+                    RendererBenchmark()
+                        .toolbar { Button("Done") { benchmarking = false } }
                 }
             }
             .alert("Can't Open the File", isPresented: .constant(failure != nil)) {

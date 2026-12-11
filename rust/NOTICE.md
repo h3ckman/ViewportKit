@@ -58,3 +58,71 @@ The readers' library (`viewportkit-formats-ffi`, shipped in `ViewportKitFormatsF
 | zip v2.6.1 | MIT |
 | zmij v1.0.23 | MIT |
 | zopfli v0.8.3 | Apache-2.0 |
+
+## The renderer (spike)
+
+`viewportkit-render` (static library `ViewportKitRenderFFI.xcframework`) links these crates for iOS, all permissive (checked against forge D-23; Unicode-3.0 only through a build-time proc-macro). Regenerate with `cargo tree -p viewportkit-render -e normal --prefix none --format '{p} {l}' --target aarch64-apple-ios`.
+
+| Crate | Licence |
+|---|---|
+| arrayvec v0.7.9 | MIT OR Apache-2.0 |
+| bit-set v0.8.0 | Apache-2.0 OR MIT |
+| bit-vec v0.8.0 | Apache-2.0 OR MIT |
+| bitflags v2.13.2 | MIT OR Apache-2.0 |
+| block v0.1.6 | MIT |
+| bytemuck v1.25.2 | Zlib OR Apache-2.0 OR MIT |
+| bytemuck_derive v1.12.1 | Zlib OR Apache-2.0 OR MIT |
+| cfg-if v1.0.5 | MIT OR Apache-2.0 |
+| codespan-reporting v0.12.0 | Apache-2.0 |
+| core-foundation v0.10.1 | MIT OR Apache-2.0 |
+| core-foundation-sys v0.8.7 | MIT OR Apache-2.0 |
+| core-graphics-types v0.2.0 | MIT OR Apache-2.0 |
+| document-features v0.2.12 | MIT OR Apache-2.0 |
+| equivalent v1.0.3 | Apache-2.0 OR MIT |
+| foldhash v0.1.5 | Zlib |
+| foreign-types v0.5.0 | MIT/Apache-2.0 |
+| foreign-types-macros v0.2.4 | MIT/Apache-2.0 |
+| foreign-types-shared v0.3.1 | MIT/Apache-2.0 |
+| glam v0.30.10 | MIT OR Apache-2.0 |
+| half v2.7.1 | MIT OR Apache-2.0 |
+| hashbrown v0.15.5 | MIT OR Apache-2.0 |
+| hashbrown v0.17.2 | MIT OR Apache-2.0 |
+| hexf-parse v0.2.1 | CC0-1.0 |
+| indexmap v2.14.2 | Apache-2.0 OR MIT |
+| libc v0.2.191 | MIT OR Apache-2.0 |
+| libm v0.2.16 | MIT |
+| litrs v1.1.0 | MIT OR Apache-2.0 |
+| lock_api v0.4.14 | MIT OR Apache-2.0 |
+| log v0.4.35 | MIT OR Apache-2.0 |
+| malloc_buf v0.0.6 | MIT |
+| metal v0.32.0 | MIT OR Apache-2.0 |
+| naga v26.0.0 | MIT OR Apache-2.0 |
+| num-traits v0.2.19 | MIT OR Apache-2.0 |
+| objc v0.2.7 | MIT |
+| once_cell v1.21.4 | MIT OR Apache-2.0 |
+| parking_lot v0.12.5 | MIT OR Apache-2.0 |
+| parking_lot_core v0.9.12 | MIT OR Apache-2.0 |
+| paste v1.0.15 | MIT OR Apache-2.0 |
+| pollster v0.4.0 | Apache-2.0/MIT |
+| proc-macro2 v1.0.107 | MIT OR Apache-2.0 |
+| profiling v1.0.18 | MIT OR Apache-2.0 |
+| quote v1.0.47 | MIT OR Apache-2.0 |
+| raw-window-handle v0.6.2 | MIT OR Apache-2.0 OR Zlib |
+| rustc-hash v1.1.0 | Apache-2.0/MIT |
+| scopeguard v1.2.0 | MIT OR Apache-2.0 |
+| serde_core v1.0.230 | MIT OR Apache-2.0 |
+| smallvec v1.16.6 | MIT OR Apache-2.0 |
+| static_assertions v1.1.0 | MIT OR Apache-2.0 |
+| syn v2.0.119 | MIT OR Apache-2.0 |
+| syn v3.0.10 | MIT OR Apache-2.0 |
+| thiserror v2.0.21 | MIT OR Apache-2.0 |
+| thiserror-impl v2.0.21 | MIT OR Apache-2.0 |
+| unicode-ident v1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 |
+| unicode-width v0.2.3 | MIT OR Apache-2.0 |
+| wgpu v26.0.1 | MIT OR Apache-2.0 |
+| wgpu-core v26.0.1 | MIT OR Apache-2.0 |
+| wgpu-core-deps-apple v26.0.0 | MIT OR Apache-2.0 |
+| wgpu-hal v26.0.6 | MIT OR Apache-2.0 |
+| wgpu-types v26.0.0 | MIT OR Apache-2.0 |
+| zerocopy v0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT |
+| zerocopy-derive v0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT |
