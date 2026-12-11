@@ -26,7 +26,7 @@ struct ViewportInputLayer: UIViewRepresentable {
 /// touch type (finger or Pencil), mouse buttons, wheel versus trackpad scrolling, the number
 /// of fingers in a tap, and two-finger pans (docs/decisions.md, VK-4).
 final class ViewportInputView: UIView, UIGestureRecognizerDelegate, UIPencilInteractionDelegate {
-    let model: ViewportModel
+    let model: ViewportState
     var onKeyPress: (@MainActor (ViewportInput.KeyPress) -> Bool)?
     private(set) var undoTaps: [UITapGestureRecognizer] = []
     private(set) weak var twist: UIRotationGestureRecognizer?
@@ -43,7 +43,7 @@ final class ViewportInputView: UIView, UIGestureRecognizerDelegate, UIPencilInte
     private var twoFingerRotation: CGFloat = 0
     private var twoFingerActive = false
 
-    init(model: ViewportModel) {
+    init(model: ViewportState) {
         self.model = model
         super.init(frame: .zero)
         backgroundColor = .clear

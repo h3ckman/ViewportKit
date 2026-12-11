@@ -18,9 +18,14 @@ let package = Package(
     platforms: [.iOS(.v17), .macOS(.v14)],
     products: [
         .library(name: "ViewportKit", targets: ["ViewportKit"]),
+        .library(name: "ViewportKitFormats", targets: ["ViewportKitFormats"]),
     ],
     targets: [
         .target(name: "ViewportKit", exclude: appleExcludes, resources: appleResources),
         .testTarget(name: "ViewportKitTests", dependencies: ["ViewportKit"]),
+        // Readers for common 3D files into a plain mesh (Foundation; Model I/O for USD).
+        .target(name: "ViewportKitFormats"),
+        .testTarget(name: "ViewportKitFormatsTests", dependencies: ["ViewportKitFormats"],
+                    resources: [.copy("Fixtures")]),
     ]
 )
