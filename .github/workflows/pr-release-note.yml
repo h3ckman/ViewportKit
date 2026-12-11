@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: MPL-2.0
+# The release-note check (forge D-57), from forge's reusable workflow; required on main.
+name: Release note
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  release-note:
+    uses: h3ckman/forge/.github/workflows/release-note.yml@main

@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# Drafts the GitHub release for a ViewportKit version. Started by hand, after the commit with
+# the release's lock files (scripts/release-binaries.sh) is on main. The notes come from the
+# Release note in each pull request since the last version (forge D-57, h3ckman/forge
+# tools/release/notes.py), after an optional hand-written intro. Then attach the zips and
+# SHA256SUMS to the draft and publish it, which creates the tag:
+#   gh release upload <version> rust/build/release/* && gh release edit <version> --draft=false
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "ViewportKit version, without a v (for example 0.2.0)"
+        required: true
+      intro:
+        description: "Optional paragraph to open the release notes"
+        required: false
+        default: ""
+
+permissions:
+  contents: write   # the draft release
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: h3ckman/forge
+          path: forge-tools
+          sparse-checkout: tools/release
+
+      - name: Draft the release
+        env:
+          VERSION: ${{ inputs.version }}
+          INTRO: ${{ inputs.intro }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$VERSION isn't MAJOR.MINOR.PATCH"; exit 1; }
+          if gh release view "$VERSION" -R "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "::error::$VERSION already has a release"; exit 1
+          fi
+          previous=$(gh api "repos/${{ github.repository }}/tags?per_page=100" --paginate --jq '.[].name' \
+            | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | { cat; echo "$VERSION"; } | sort -V | grep -B1 -x "$VERSION" | head -1)
+          python3 forge-tools/tools/release/notes.py assemble "${{ github.repository }}" "$previous" "${{ github.sha }}" \
+            --version "$VERSION" --tag "$VERSION" --intro "$INTRO" --out notes.md
+          cat notes.md >> "$GITHUB_STEP_SUMMARY"
+          gh release create "$VERSION" -R "${{ github.repository }}" --draft --target "${{ github.sha }}" \
+            --title "ViewportKit $VERSION" --notes-file notes.md
