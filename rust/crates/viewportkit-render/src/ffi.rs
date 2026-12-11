@@ -22,7 +22,8 @@ thread_local! {
 }
 
 fn fail(code: i32, message: String) -> i32 {
-    LAST_ERROR.with(|e| *e.borrow_mut() = CString::new(message.replace('\0', " ")).unwrap_or_default());
+    LAST_ERROR
+        .with(|e| *e.borrow_mut() = CString::new(message.replace('\0', " ")).unwrap_or_default());
     code
 }
 
@@ -79,8 +80,14 @@ pub unsafe extern "C" fn vkr_context_destroy(context: *mut Context) {
 /// # Safety
 /// `buffer` holds `capacity` bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn vkr_context_describe(context: *const Context, buffer: *mut c_char, capacity: usize) -> usize {
-    let Some(context) = (unsafe { context.as_ref() }) else { return 0 };
+pub unsafe extern "C" fn vkr_context_describe(
+    context: *const Context,
+    buffer: *mut c_char,
+    capacity: usize,
+) -> usize {
+    let Some(context) = (unsafe { context.as_ref() }) else {
+        return 0;
+    };
     let text = context.adapter_description();
     if !buffer.is_null() && capacity > 0 {
         let n = text.len().min(capacity - 1);
@@ -96,7 +103,11 @@ pub unsafe extern "C" fn vkr_context_describe(context: *const Context, buffer: *
 /// `context` is valid.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vkr_context_wait_idle(context: *const Context) -> i32 {
-    guarded(|| unsafe { context.as_ref() }.ok_or_else(|| invalid("no context"))?.wait_idle())
+    guarded(|| {
+        unsafe { context.as_ref() }
+            .ok_or_else(|| invalid("no context"))?
+            .wait_idle()
+    })
 }
 
 #[unsafe(no_mangle)]
@@ -135,9 +146,12 @@ pub unsafe extern "C" fn vkr_scene_add_mesh(
         if positions.is_null() || indices.is_null() || vertex_count == 0 || index_count == 0 {
             return Err(invalid("a mesh needs positions and indices"));
         }
-        let floats = vertex_count.checked_mul(stride).ok_or_else(|| invalid("too many vertices"))?;
+        let floats = vertex_count
+            .checked_mul(stride)
+            .ok_or_else(|| invalid("too many vertices"))?;
         let positions = unsafe { std::slice::from_raw_parts(positions, floats) };
-        let normals = (!normals.is_null()).then(|| unsafe { std::slice::from_raw_parts(normals, floats) });
+        let normals =
+            (!normals.is_null()).then(|| unsafe { std::slice::from_raw_parts(normals, floats) });
         let indices = unsafe { std::slice::from_raw_parts(indices, index_count) };
         *out_id = scene.add_mesh(context, positions, normals, stride, indices)?;
         Ok(())
@@ -156,11 +170,19 @@ pub unsafe extern "C" fn vkr_scene_remove(scene: *mut Scene, id: u32) {
 /// # Safety
 /// `transform` holds 16 floats and `color` 4.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn vkr_scene_set_object(scene: *mut Scene, id: u32, transform: *const f32, color: *const f32, flags: u32) -> i32 {
+pub unsafe extern "C" fn vkr_scene_set_object(
+    scene: *mut Scene,
+    id: u32,
+    transform: *const f32,
+    color: *const f32,
+    flags: u32,
+) -> i32 {
     guarded(|| {
         let scene = unsafe { scene.as_mut() }.ok_or_else(|| invalid("no scene"))?;
-        let transform = unsafe { transform.cast::<[f32; 16]>().as_ref() }.ok_or_else(|| invalid("no transform"))?;
-        let color = unsafe { color.cast::<[f32; 4]>().as_ref() }.ok_or_else(|| invalid("no colour"))?;
+        let transform = unsafe { transform.cast::<[f32; 16]>().as_ref() }
+            .ok_or_else(|| invalid("no transform"))?;
+        let color =
+            unsafe { color.cast::<[f32; 4]>().as_ref() }.ok_or_else(|| invalid("no colour"))?;
         scene.set_object(id, transform, *color, flags)
     })
 }
@@ -175,7 +197,14 @@ pub unsafe extern "C" fn vkr_scene_is_outside_volume(scene: *const Scene, id: u3
 /// # Safety
 /// `context` and `scene` are valid.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn vkr_scene_set_bed(context: *const Context, scene: *mut Scene, x: f32, y: f32, z: f32, grid_step: f32) -> i32 {
+pub unsafe extern "C" fn vkr_scene_set_bed(
+    context: *const Context,
+    scene: *mut Scene,
+    x: f32,
+    y: f32,
+    z: f32,
+    grid_step: f32,
+) -> i32 {
     guarded(|| {
         let context = unsafe { context.as_ref() }.ok_or_else(|| invalid("no context"))?;
         let scene = unsafe { scene.as_mut() }.ok_or_else(|| invalid("no scene"))?;
@@ -196,10 +225,18 @@ pub struct VkrHandle {
 /// # Safety
 /// `handles` holds `count` handles (or is null with a count of 0).
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn vkr_scene_set_handles(scene: *mut Scene, handles: *const VkrHandle, count: usize) -> i32 {
+pub unsafe extern "C" fn vkr_scene_set_handles(
+    scene: *mut Scene,
+    handles: *const VkrHandle,
+    count: usize,
+) -> i32 {
     guarded(|| {
         let scene = unsafe { scene.as_mut() }.ok_or_else(|| invalid("no scene"))?;
-        let handles = if count == 0 { &[][..] } else { unsafe { std::slice::from_raw_parts(handles, count) } };
+        let handles = if count == 0 {
+            &[][..]
+        } else {
+            unsafe { std::slice::from_raw_parts(handles, count) }
+        };
         let mut list = Vec::with_capacity(handles.len());
         for h in handles {
             let shape = match h.shape {
@@ -236,7 +273,9 @@ pub unsafe extern "C" fn vkr_target_create_metal_layer(
     guarded(|| {
         let context = unsafe { context.as_ref() }.ok_or_else(|| invalid("no context"))?;
         let out = unsafe { out.as_mut() }.ok_or_else(|| invalid("no out pointer"))?;
-        *out = Box::into_raw(Box::new(unsafe { Target::from_metal_layer(context, layer, width, height) }?));
+        *out = Box::into_raw(Box::new(unsafe {
+            Target::from_metal_layer(context, layer, width, height)
+        }?));
         Ok(())
     })
 }
@@ -244,7 +283,12 @@ pub unsafe extern "C" fn vkr_target_create_metal_layer(
 /// # Safety
 /// `out` is valid.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn vkr_target_create_offscreen(context: *const Context, width: u32, height: u32, out: *mut *mut Target) -> i32 {
+pub unsafe extern "C" fn vkr_target_create_offscreen(
+    context: *const Context,
+    width: u32,
+    height: u32,
+    out: *mut *mut Target,
+) -> i32 {
     guarded(|| {
         let context = unsafe { context.as_ref() }.ok_or_else(|| invalid("no context"))?;
         let out = unsafe { out.as_mut() }.ok_or_else(|| invalid("no out pointer"))?;
@@ -256,17 +300,29 @@ pub unsafe extern "C" fn vkr_target_create_offscreen(context: *const Context, wi
 /// # Safety
 /// `context` and `target` are valid.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn vkr_target_resize(context: *const Context, target: *mut Target, width: u32, height: u32) -> i32 {
+pub unsafe extern "C" fn vkr_target_resize(
+    context: *const Context,
+    target: *mut Target,
+    width: u32,
+    height: u32,
+) -> i32 {
     guarded(|| {
         let context = unsafe { context.as_ref() }.ok_or_else(|| invalid("no context"))?;
-        unsafe { target.as_mut() }.ok_or_else(|| invalid("no target"))?.resize(context, width, height)
+        unsafe { target.as_mut() }
+            .ok_or_else(|| invalid("no target"))?
+            .resize(context, width, height)
     })
 }
 
 /// # Safety
 /// Every pointer is valid.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn vkr_target_draw(context: *const Context, target: *mut Target, scene: *const Scene, frame: *const FrameInput) -> i32 {
+pub unsafe extern "C" fn vkr_target_draw(
+    context: *const Context,
+    target: *mut Target,
+    scene: *const Scene,
+    frame: *const FrameInput,
+) -> i32 {
     guarded(|| {
         let context = unsafe { context.as_ref() }.ok_or_else(|| invalid("no context"))?;
         let target = unsafe { target.as_mut() }.ok_or_else(|| invalid("no target"))?;
@@ -308,7 +364,12 @@ pub unsafe extern "C" fn vkr_target_pick(
 /// # Safety
 /// `pixels` holds `capacity` bytes, at least width × height × 4.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn vkr_target_read_pixels(context: *const Context, target: *const Target, pixels: *mut u8, capacity: usize) -> i32 {
+pub unsafe extern "C" fn vkr_target_read_pixels(
+    context: *const Context,
+    target: *const Target,
+    pixels: *mut u8,
+    capacity: usize,
+) -> i32 {
     guarded(|| {
         let context = unsafe { context.as_ref() }.ok_or_else(|| invalid("no context"))?;
         let target = unsafe { target.as_ref() }.ok_or_else(|| invalid("no target"))?;
@@ -330,8 +391,10 @@ pub unsafe extern "C" fn vkr_target_destroy(target: *mut Target) {
     }
 }
 
+/// # Safety
+/// `frame` is null or valid.
 #[unsafe(no_mangle)]
-pub extern "C" fn vkr_frame_init(frame: *mut FrameInput) {
+pub unsafe extern "C" fn vkr_frame_init(frame: *mut FrameInput) {
     if let Some(frame) = unsafe { frame.as_mut() } {
         *frame = FrameInput::default();
     }
