@@ -6,7 +6,7 @@
 # adds the ViewportKitWGPU target when it exists.
 #
 #   scripts/build-render.sh                     # iOS, iOS Simulator and macOS
-#   scripts/build-render.sh --slice ios-simulator
+#   scripts/build-render.sh --slice ios --slice ios-simulator   # repeatable
 #
 # arm64 slices only, in release with LTO; needs rustup's Apple targets.
 set -euo pipefail
@@ -17,10 +17,14 @@ out="$rust/build"
 name=ViewportKitRenderFFI
 export IPHONEOS_DEPLOYMENT_TARGET=17.0
 export MACOSX_DEPLOYMENT_TARGET=14.0
-slices=(ios ios-simulator macos)
-if [[ "${1:-}" == "--slice" ]]; then
-  slices=("${2:?--slice needs ios, ios-simulator or macos}")
-fi
+slices=()
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --slice) slices+=("${2:?--slice needs ios, ios-simulator or macos}"); shift 2 ;;
+    *) echo "unknown argument $1 (try --slice ios-simulator)" >&2; exit 2 ;;
+  esac
+done
+[[ ${#slices[@]} -gt 0 ]] || slices=(ios ios-simulator macos)
 
 triple() {
   case "$1" in

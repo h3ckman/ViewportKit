@@ -28,6 +28,9 @@ wgpu = { version = "=26.0.1", default-features = false, features = ["std", "wgsl
 glam = { version = "0.30", features = ["bytemuck"] }
 bytemuck = { version = "1.20", features = ["derive"] }
 pollster = "0.4"
+# Tests: shaders validated without a GPU, snapshots read and written as PNG.
+naga = { version = "=26.0.0", features = ["wgsl-in"] }
+png = "0.17"
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

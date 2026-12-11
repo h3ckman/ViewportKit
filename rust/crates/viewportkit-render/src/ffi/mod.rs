@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
-//! The C ABI (`include/viewportkit_render.h`): every call returns `VKR_OK` or an error code,
-//! with the message from `vkr_last_error` on the same thread. Panics are caught and reported
-//! as `VKR_ERR_INTERNAL`.
+//! The C ABI. cbindgen writes `include/viewportkit_render.h` from this module
+//! (`scripts/render-header.sh`); Swift calls it directly, Kotlin through JNI.
+//!
+//! Objects: `VKRContext` (the GPU, one per process), `VKRScene` (layers: the bed, meshes,
+//! handles, G-code), `VKRTarget` (a `CAMetalLayer` or an offscreen texture). Use a scene and
+//! a target from one thread at a time. Calls that can fail return `VKR_OK` or a `VKR_ERR_*`
+//! code, with a message from `vkr_last_error` on the same thread; panics are caught and
+//! reported as `VKR_ERR_INTERNAL`. Matrices are column-major; positions are millimetres with
+//! Z up; colours are linear RGBA.
 
 use std::cell::RefCell;
 use std::ffi::{CString, c_char, c_void};
@@ -10,6 +16,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use crate::{Context, Error, FrameInput, HandleShape, Pick, Scene, Target};
 
 pub const VKR_OK: i32 = 0;
+/// No GPU, or one without what the renderer needs.
 pub const VKR_ERR_UNAVAILABLE: i32 = 1;
 pub const VKR_ERR_INVALID_ARGUMENT: i32 = 2;
 pub const VKR_ERR_OUT_OF_MEMORY: i32 = 3;
@@ -17,11 +24,22 @@ pub const VKR_ERR_SURFACE_LOST: i32 = 4;
 pub const VKR_ERR_GPU: i32 = 5;
 pub const VKR_ERR_INTERNAL: i32 = 6;
 
+/// Mesh object flags.
+pub const VKR_FLAG_SELECTED: u32 = 1;
+pub const VKR_FLAG_HOVERED: u32 = 2;
+pub const VKR_FLAG_HIDDEN: u32 = 4;
+
+/// Handle shapes: an arrow along +X from -0.5 to 0.5, a ring of radius 1 in the XY plane, a
+/// sphere of radius 0.5.
+pub const VKR_HANDLE_ARROW: u32 = 0;
+pub const VKR_HANDLE_RING: u32 = 1;
+pub const VKR_HANDLE_SPHERE: u32 = 2;
+
 thread_local! {
     static LAST_ERROR: RefCell<CString> = RefCell::new(CString::default());
 }
 
-fn fail(code: i32, message: String) -> i32 {
+pub(crate) fn fail(code: i32, message: String) -> i32 {
     LAST_ERROR
         .with(|e| *e.borrow_mut() = CString::new(message.replace('\0', " ")).unwrap_or_default());
     code
@@ -38,7 +56,8 @@ fn code(error: Error) -> i32 {
     fail(code, error.to_string())
 }
 
-fn guarded(body: impl FnOnce() -> Result<(), Error>) -> i32 {
+/// Runs an ABI call: errors become codes, panics `VKR_ERR_INTERNAL`.
+pub(crate) fn guarded(body: impl FnOnce() -> Result<(), Error>) -> i32 {
     match catch_unwind(AssertUnwindSafe(body)) {
         Ok(Ok(())) => VKR_OK,
         Ok(Err(error)) => code(error),
@@ -46,17 +65,18 @@ fn guarded(body: impl FnOnce() -> Result<(), Error>) -> i32 {
     }
 }
 
-fn invalid(what: &str) -> Error {
+pub(crate) fn invalid(what: &str) -> Error {
     Error::InvalidArgument(what.into())
 }
 
-/// SAFETY for every function below: pointers are null or point to what the header says,
-/// for the counts it says, and objects are used from one thread at a time.
+/// The message for the last error on this thread.
 #[unsafe(no_mangle)]
 pub extern "C" fn vkr_last_error() -> *const c_char {
     LAST_ERROR.with(|e| e.borrow().as_ptr())
 }
 
+/// Finds a GPU and sets it up. Slow (tens of milliseconds): once, off the main thread.
+///
 /// # Safety
 /// `out` is a valid pointer.
 #[unsafe(no_mangle)]
@@ -77,6 +97,9 @@ pub unsafe extern "C" fn vkr_context_destroy(context: *mut Context) {
     }
 }
 
+/// The GPU and API, such as "Apple M3 Max (Metal)": writes at most `capacity` bytes with the
+/// NUL and returns the full length.
+///
 /// # Safety
 /// `buffer` holds `capacity` bytes.
 #[unsafe(no_mangle)]
@@ -124,9 +147,23 @@ pub unsafe extern "C" fn vkr_scene_destroy(scene: *mut Scene) {
     }
 }
 
+/// Removes a layer (one `vkr_scene_add_*_layer` returned, or the mesh layer's id).
+///
 /// # Safety
-/// `positions` (and `normals`, or null) hold `vertex_count * stride` floats; `indices` holds
-/// `index_count` values; `out_id` is valid.
+/// `scene` is valid.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vkr_scene_remove_layer(scene: *mut Scene, layer: u32) {
+    if let Some(scene) = unsafe { scene.as_mut() } {
+        scene.remove_layer(layer);
+    }
+}
+
+/// Adds a mesh to the scene's mesh layer and returns its object id. `positions` (and
+/// `normals`, or null for flat shading) hold `vertex_count` vertices every `stride` floats
+/// (3, or 4 for `SIMD3<Float>`), copied once into GPU memory.
+///
+/// # Safety
+/// The arrays hold what the counts say; `out_id` is valid.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vkr_scene_add_mesh(
     context: *const Context,
@@ -153,24 +190,39 @@ pub unsafe extern "C" fn vkr_scene_add_mesh(
         let normals =
             (!normals.is_null()).then(|| unsafe { std::slice::from_raw_parts(normals, floats) });
         let indices = unsafe { std::slice::from_raw_parts(indices, index_count) };
-        *out_id = scene.add_mesh(context, positions, normals, stride, indices)?;
+        *out_id = scene
+            .meshes()
+            .add(context, positions, normals, stride, indices)?;
         Ok(())
     })
+}
+
+/// The mesh layer's id (what `VKRPick.layer` says for a mesh), or 0 before the first mesh.
+///
+/// # Safety
+/// `scene` is valid.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vkr_scene_mesh_layer(scene: *const Scene) -> u32 {
+    unsafe { scene.as_ref() }
+        .and_then(Scene::meshes_id)
+        .unwrap_or(0)
 }
 
 /// # Safety
 /// `scene` is valid.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn vkr_scene_remove(scene: *mut Scene, id: u32) {
+pub unsafe extern "C" fn vkr_scene_remove_mesh(scene: *mut Scene, id: u32) {
     if let Some(scene) = unsafe { scene.as_mut() } {
-        scene.remove(id);
+        scene.meshes().remove(id);
     }
 }
 
+/// Places a mesh object, colours it and sets its `VKR_FLAG_*`.
+///
 /// # Safety
 /// `transform` holds 16 floats and `color` 4.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn vkr_scene_set_object(
+pub unsafe extern "C" fn vkr_scene_set_mesh(
     scene: *mut Scene,
     id: u32,
     transform: *const f32,
@@ -183,10 +235,12 @@ pub unsafe extern "C" fn vkr_scene_set_object(
             .ok_or_else(|| invalid("no transform"))?;
         let color =
             unsafe { color.cast::<[f32; 4]>().as_ref() }.ok_or_else(|| invalid("no colour"))?;
-        scene.set_object(id, transform, *color, flags)
+        scene.meshes().set(id, transform, *color, flags)
     })
 }
 
+/// Whether a mesh object's placed box reaches outside the build volume.
+///
 /// # Safety
 /// `scene` is valid.
 #[unsafe(no_mangle)]
@@ -194,6 +248,9 @@ pub unsafe extern "C" fn vkr_scene_is_outside_volume(scene: *const Scene, id: u3
     unsafe { scene.as_ref() }.is_some_and(|s| s.is_outside_volume(id))
 }
 
+/// A plate `x` by `y` mm from the origin, a grid every `grid_step` mm, and a build volume
+/// `z` tall (0: none). A zero `x` or `y` removes the bed.
+///
 /// # Safety
 /// `context` and `scene` are valid.
 #[unsafe(no_mangle)]
@@ -208,29 +265,33 @@ pub unsafe extern "C" fn vkr_scene_set_bed(
     guarded(|| {
         let context = unsafe { context.as_ref() }.ok_or_else(|| invalid("no context"))?;
         let scene = unsafe { scene.as_mut() }.ok_or_else(|| invalid("no scene"))?;
-        scene.set_bed(context, [x, y, z], grid_step);
-        Ok(())
+        scene.set_bed(context, [x, y, z], grid_step)
     })
 }
 
-/// One handle: `VKRHandle` in the header.
+/// One handle.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct VkrHandle {
+    /// `VKR_HANDLE_*`.
     pub shape: u32,
     pub transform: [f32; 16],
     pub color: [f32; 4],
 }
 
+/// The handles to draw this frame, over everything.
+///
 /// # Safety
 /// `handles` holds `count` handles (or is null with a count of 0).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vkr_scene_set_handles(
+    context: *const Context,
     scene: *mut Scene,
     handles: *const VkrHandle,
     count: usize,
 ) -> i32 {
     guarded(|| {
+        let context = unsafe { context.as_ref() }.ok_or_else(|| invalid("no context"))?;
         let scene = unsafe { scene.as_mut() }.ok_or_else(|| invalid("no scene"))?;
         let handles = if count == 0 {
             &[][..]
@@ -240,18 +301,20 @@ pub unsafe extern "C" fn vkr_scene_set_handles(
         let mut list = Vec::with_capacity(handles.len());
         for h in handles {
             let shape = match h.shape {
-                0 => HandleShape::Arrow,
-                1 => HandleShape::Ring,
-                2 => HandleShape::Sphere,
+                VKR_HANDLE_ARROW => HandleShape::Arrow,
+                VKR_HANDLE_RING => HandleShape::Ring,
+                VKR_HANDLE_SPHERE => HandleShape::Sphere,
                 other => return Err(Error::InvalidArgument(format!("no handle shape {other}"))),
             };
             list.push((shape, h.transform, h.color));
         }
-        scene.set_handles(&list);
+        scene.handles(context).set(&list);
         Ok(())
     })
 }
 
+/// Bytes the scene's layers hold on the GPU.
+///
 /// # Safety
 /// `scene` is valid.
 #[unsafe(no_mangle)]
@@ -259,6 +322,8 @@ pub unsafe extern "C" fn vkr_scene_gpu_bytes(scene: *const Scene) -> u64 {
     unsafe { scene.as_ref() }.map_or(0, Scene::gpu_bytes)
 }
 
+/// A target drawing into a `CAMetalLayer`. Sizes in pixels.
+///
 /// # Safety
 /// `layer` is a `CAMetalLayer` that outlives the target; `out` is valid.
 #[cfg(target_vendor = "apple")]
@@ -280,6 +345,8 @@ pub unsafe extern "C" fn vkr_target_create_metal_layer(
     })
 }
 
+/// A target drawing into a texture `vkr_target_read_pixels` reads back.
+///
 /// # Safety
 /// `out` is valid.
 #[unsafe(no_mangle)]
@@ -297,6 +364,8 @@ pub unsafe extern "C" fn vkr_target_create_offscreen(
     })
 }
 
+/// Follows the drawable's size in pixels.
+///
 /// # Safety
 /// `context` and `target` are valid.
 #[unsafe(no_mangle)]
@@ -314,31 +383,35 @@ pub unsafe extern "C" fn vkr_target_resize(
     })
 }
 
+/// Draws one frame of every layer and, for a surface, presents it.
+///
 /// # Safety
 /// Every pointer is valid.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vkr_target_draw(
     context: *const Context,
     target: *mut Target,
-    scene: *const Scene,
+    scene: *mut Scene,
     frame: *const FrameInput,
 ) -> i32 {
     guarded(|| {
         let context = unsafe { context.as_ref() }.ok_or_else(|| invalid("no context"))?;
         let target = unsafe { target.as_mut() }.ok_or_else(|| invalid("no target"))?;
-        let scene = unsafe { scene.as_ref() }.ok_or_else(|| invalid("no scene"))?;
+        let scene = unsafe { scene.as_mut() }.ok_or_else(|| invalid("no scene"))?;
         let frame = unsafe { frame.as_ref() }.ok_or_else(|| invalid("no frame"))?;
         target.draw(context, scene, frame)
     })
 }
 
+/// What's under pixel (`x`, `y`), origin top-left; `found` says whether anything is.
+///
 /// # Safety
-/// Every pointer is valid. `found` is set to whether an object is under the pixel.
+/// Every pointer is valid.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vkr_target_pick(
     context: *const Context,
     target: *mut Target,
-    scene: *const Scene,
+    scene: *mut Scene,
     frame: *const FrameInput,
     x: f32,
     y: f32,
@@ -348,7 +421,7 @@ pub unsafe extern "C" fn vkr_target_pick(
     guarded(|| {
         let context = unsafe { context.as_ref() }.ok_or_else(|| invalid("no context"))?;
         let target = unsafe { target.as_mut() }.ok_or_else(|| invalid("no target"))?;
-        let scene = unsafe { scene.as_ref() }.ok_or_else(|| invalid("no scene"))?;
+        let scene = unsafe { scene.as_mut() }.ok_or_else(|| invalid("no scene"))?;
         let frame = unsafe { frame.as_ref() }.ok_or_else(|| invalid("no frame"))?;
         let out = unsafe { out.as_mut() }.ok_or_else(|| invalid("no out pointer"))?;
         let found = unsafe { found.as_mut() }.ok_or_else(|| invalid("no found pointer"))?;
@@ -361,8 +434,10 @@ pub unsafe extern "C" fn vkr_target_pick(
     })
 }
 
+/// An offscreen target's pixels: RGBA8, sRGB, rows top to bottom, width × height × 4 bytes.
+///
 /// # Safety
-/// `pixels` holds `capacity` bytes, at least width × height × 4.
+/// `pixels` holds `capacity` bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vkr_target_read_pixels(
     context: *const Context,
@@ -391,6 +466,8 @@ pub unsafe extern "C" fn vkr_target_destroy(target: *mut Target) {
     }
 }
 
+/// Identity matrices and the default background.
+///
 /// # Safety
 /// `frame` is null or valid.
 #[unsafe(no_mangle)]

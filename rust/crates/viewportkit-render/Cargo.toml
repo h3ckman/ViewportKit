@@ -25,5 +25,9 @@ wgpu = { workspace = true, features = ["metal"] }
 [target.'cfg(not(target_vendor = "apple"))'.dependencies]
 wgpu = { workspace = true, features = ["vulkan"] }
 
+[dev-dependencies]
+naga.workspace = true
+png.workspace = true
+
 [lints]
 workspace = true

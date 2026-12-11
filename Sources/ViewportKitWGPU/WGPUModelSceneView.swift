@@ -158,7 +158,7 @@ public final class WGPUPlateRenderer {
         }
         let present = Set(scene.objects.map(\.id))
         for (id, list) in parts where !present.contains(id) {
-            for part in list { vkr_scene_remove(handle, part); ids[part] = nil }
+            for part in list { vkr_scene_remove_mesh(handle, part); ids[part] = nil }
             parts[id] = nil
         }
         for object in scene.objects {
@@ -171,7 +171,7 @@ public final class WGPUPlateRenderer {
                 var color = part.color ?? SIMD4(0.55, 0.62, 0.72, 1)
                 withUnsafePointer(to: &matrix) { m in
                     withUnsafePointer(to: &color) { c in
-                        _ = vkr_scene_set_object(handle, id, UnsafeRawPointer(m).assumingMemoryBound(to: Float.self),
+                        _ = vkr_scene_set_mesh(handle, id, UnsafeRawPointer(m).assumingMemoryBound(to: Float.self),
                                                  UnsafeRawPointer(c).assumingMemoryBound(to: Float.self), flags)
                     }
                 }
@@ -241,7 +241,8 @@ public final class WGPUPlateRenderer {
                 }
             }
         }
-        _ = vkr_scene_set_handles(handle, handles, handles.count)
+        guard let context else { return }
+        _ = vkr_scene_set_handles(context.handle, handle, handles, handles.count)
     }
 
     func requestDraw() {
@@ -304,7 +305,7 @@ public final class WGPUPlateRenderer {
         var result = VKRPick()
         var found = false
         guard vkr_target_pick(context.handle, target, handle, &input, Float(point.x * scale), Float(point.y * scale), &result, &found) == VKR_OK,
-              found, let id = ids[result.object] else { return nil }
+              found, result.layer == vkr_scene_mesh_layer(handle), let id = ids[result.object] else { return nil }
         return (id, SIMD3(result.point.0, result.point.1, result.point.2))
     }
 }
