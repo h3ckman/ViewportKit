@@ -40,3 +40,7 @@ Y up, and its camera follows ViewportKit's `ViewportCamera`.
 - ``ModelTool``
 - ``ModelHandle``
 - ``ModelSnapping``
+
+### Sharing
+
+- ``ModelExport``

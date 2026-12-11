@@ -1,7 +1,7 @@
 # Viewing 3D models on iPhone and iPad
 
 Open a 3D model, navigate it the way every ViewportKit view does, arrange its parts on a plate,
-and share a snapshot or a USDZ for AR Quick Look.
+and share it as a USDZ for AR Quick Look or as a picture.
 
 ## Overview
 
@@ -40,6 +40,12 @@ the toolbar step through them.
 
 ## Share
 
-The Share menu offers a 1024-point snapshot (`ModelScene.snapshot(width:height:)`, drawn on the
-CPU, so it also works in a Quick Look extension) and a USDZ (`ModelScene.writeUSDZ(to:)`) in
-metres with Y up, which AR Quick Look shows at its real size.
+The Share button shares `scene.export(named:)`, a `ModelExport`: a copy of the objects as placed
+that becomes a USDZ in metres with Y up, which AR Quick Look shows at its real size, or a
+1024-pixel PNG drawn on the CPU. Both are made off the main actor, only when someone shares:
+their cost grows with the model, and on the main actor they would freeze the screen.
+
+## Test
+
+`ViewingModelsUITests` opens every bundled model and checks that its 3D view appears, and the app
+answers, within a few seconds. CI runs it on an iPhone and an iPad simulator.

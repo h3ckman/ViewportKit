@@ -5,9 +5,11 @@ import XCTest
 /// the app answers, within a few seconds. Work on the main actor while a model opens (drawing a
 /// snapshot, writing a USDZ) freezes the screen without any error, so this is timed.
 final class ViewingModelsUITests: XCTestCase {
+    static let models = ["Pair", "Cube"]
+
     /// How long a bundled model may take, from the tap to a 3D view the app is ready to use.
     /// The bundled files are a few kilobytes; reading one takes milliseconds.
-    static let limit: TimeInterval = 5
+    static let limit: TimeInterval = 4
 
     override func setUp() {
         continueAfterFailure = false
@@ -17,19 +19,15 @@ final class ViewingModelsUITests: XCTestCase {
     func testBundledModelsOpen() throws {
         let app = XCUIApplication()
         app.launch()
-        for name in ["Pair", "Cube"] {
-            showModels(in: app)
-            let row = app.buttons[name].firstMatch
-            XCTAssertTrue(row.waitForExistence(timeout: 10), "\(name) is listed")
 
-            let start = Date()
-            row.tap()
-            let view = app.descendants(matching: .any).matching(NSPredicate(format: "label == '3D View'")).firstMatch
-            XCTAssertTrue(view.waitForExistence(timeout: Self.limit), "\(name)'s 3D view appears")
-            let share = app.buttons["Share"].firstMatch
-            XCTAssertTrue(share.waitForExistence(timeout: Self.limit), "\(name) can be shared")
-            XCTAssertTrue(share.isEnabled, "\(name) can be shared")
-            let elapsed = Date().timeIntervalSince(start)
+        // RealityKit's first scene in a process takes about a second, and several on a freshly
+        // booted simulator; open one model untimed so the times below are the app's own.
+        let warmUp = open(Self.models[0], in: app, within: 60)
+        print("Warm-up: \(Self.models[0]) opened in \(warmUp) s")
+
+        for name in Self.models {
+            let elapsed = open(name, in: app, within: Self.limit * 3)
+            print("\(name) opened in \(elapsed) s")
             XCTAssertLessThan(elapsed, Self.limit, "\(name) opened in \(elapsed) s")
 
             let shot = XCTAttachment(screenshot: app.screenshot())
@@ -39,7 +37,25 @@ final class ViewingModelsUITests: XCTestCase {
         }
     }
 
-    /// Brings the list of models on screen: back on iPhone, the sidebar on iPad.
+    /// Opens a model from the list and returns the seconds from the tap until its 3D view and
+    /// its Share button are there.
+    @MainActor
+    private func open(_ name: String, in app: XCUIApplication, within timeout: TimeInterval) -> TimeInterval {
+        showModels(in: app)
+        let row = app.buttons[name].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "\(name) is listed")
+
+        let start = Date()
+        row.tap()
+        let view = app.descendants(matching: .any).matching(NSPredicate(format: "label == '3D View'")).firstMatch
+        XCTAssertTrue(view.waitForExistence(timeout: timeout), "\(name)'s 3D view appears")
+        let share = app.buttons["Share"].firstMatch
+        XCTAssertTrue(share.waitForExistence(timeout: timeout), "\(name) can be shared")
+        XCTAssertTrue(share.isEnabled, "\(name) can be shared")
+        return Date().timeIntervalSince(start)
+    }
+
+    /// Brings the list of models on screen: back on iPhone; on iPad it's the sidebar.
     @MainActor
     private func showModels(in app: XCUIApplication) {
         if app.staticTexts["Models"].firstMatch.isHittable { return }

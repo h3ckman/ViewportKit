@@ -490,24 +490,19 @@ extension ModelScene: ViewportRenderer {
 extension ModelScene {
     /// A still image of the objects as placed, from `camera` or from the view that fits them
     /// (selection and handles aren't drawn).
+    ///
+    /// This draws on the main actor; for anything but small images, draw an ``export(named:)``
+    /// elsewhere.
     public func snapshot(width: Int, height: Int, camera: ViewportCamera? = nil,
                          style: ViewportSnapshot.Style = ViewportSnapshot.Style()) -> ViewportImage {
-        let items = objects.flatMap { object in
-            let transform = object.transform
-            return object.mesh.parts.map { ViewportSnapshot.Item($0, transform: { transform.apply($0) }) }
-        }
-        return ViewportSnapshot.render(items, width: width, height: height, camera: camera, style: style)
+        export(named: "").snapshot(width: width, height: height, camera: camera, style: style)
     }
-}
 
-extension ModelScene {
     /// Writes the objects as placed to a USDZ file for AR Quick Look (meters, Y up).
+    ///
+    /// This writes on the main actor; to write elsewhere, use an ``export(named:)``.
     public func writeUSDZ(to url: URL) throws {
-        let items = objects.flatMap { object in
-            let transform = object.transform
-            return object.mesh.parts.map { (part: $0, transform: { (p: SIMD3<Float>) in transform.apply(p) }) }
-        }
-        try ViewportMesh.writeUSDZ(items, to: url)
+        try export(named: "").writeUSDZ(to: url)
     }
 }
 

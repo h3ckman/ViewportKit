@@ -164,3 +164,35 @@ struct ModelSceneSnapshotTests {
         #expect(middle(moved) > 25, "moved to the right")
     }
 }
+
+@Suite("Model exports")
+struct ModelExportTests {
+    @Test("An export is taken on the main actor and drawn, written, and shared off it")
+    func offTheMainActor() async throws {
+        let export = await MainActor.run {
+            let scene = ModelScene(stage: volume)
+            scene.add(cube(), name: "Cube")
+            return scene.export(named: "Cube")
+        }
+        let (image, png, usdz) = try await Task.detached {
+            return (export.snapshot(width: 32, height: 32), try export.png(), try export.temporaryUSDZ())
+        }.value
+        defer { try? FileManager.default.removeItem(at: usdz.deletingLastPathComponent()) }
+        #expect(image.pixels.contains { $0 != 0 }, "something was drawn")
+        #expect(png.starts(with: [0x89, 0x50, 0x4E, 0x47]), "a PNG")
+        #expect(usdz.lastPathComponent == "Cube.usdz")
+        let bytes = try Data(contentsOf: usdz)
+        #expect(bytes.starts(with: [0x50, 0x4B, 0x03, 0x04]), "a USDZ is a ZIP")
+    }
+
+    @Test("A scene's export is a copy: later edits don't change it")
+    @MainActor
+    func exportIsAValue() {
+        let scene = ModelScene(stage: volume)
+        let id = scene.add(cube(), name: "Cube")
+        let export = scene.export(named: "Plate")
+        scene.setTransform(ModelTransform(translation: SIMD3(25, 0, 0)), of: id)
+        #expect(export.objects.first?.transform != scene.objects.first?.transform)
+        #expect(export.name == "Plate")
+    }
+}
