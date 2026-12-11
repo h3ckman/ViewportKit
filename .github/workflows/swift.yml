@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 # Builds and tests ViewportKit: the camera maths and gesture rules on Linux and macOS (with the
-# spec's test vectors), the whole package for the iOS Simulator, and the DocC catalog.
+# spec's test vectors), the whole package for the iOS Simulator, the DocC catalog, and the sample,
+# run through its UI tests on an iPhone and an iPad simulator.
 name: Swift
 
 on:
@@ -51,3 +52,46 @@ jobs:
         run: |
           xcodebuild docbuild -scheme ViewportKit -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" CODE_SIGNING_ALLOWED=NO
+
+  sample:
+    # The sample run the way a person uses it: every bundled model opens, in time, on an iPhone
+    # and an iPad simulator. A build alone doesn't show a screen that never finishes loading.
+    name: Sample on ${{ matrix.device }}
+    runs-on: macos-26
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iPhone, iPad]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Pick the newest ${{ matrix.device }} simulator
+        id: simulator
+        env:
+          FAMILY: ${{ matrix.device }}
+        run: |
+          udid=$(xcrun simctl list devices available --json | python3 -c '
+          import json, os, re, sys
+          family = os.environ["FAMILY"]
+          runtimes = json.load(sys.stdin)["devices"]
+          def version(key): return [int(n) for n in re.findall(r"\d+", key.split("iOS")[-1])]
+          for key in sorted((k for k in runtimes if ".iOS-" in k), key=version, reverse=True):
+              for device in runtimes[key]:
+                  if device["name"].startswith(family + " "):
+                      print(device["udid"], file=sys.stderr, end=" ")
+                      print(device["name"], file=sys.stderr)
+                      print(device["udid"]); sys.exit()
+          sys.exit("no " + family + " simulator")')
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+      - name: Run the sample's UI tests
+        run: |
+          xcodebuild test -project Examples/ViewingModels/ViewingModels.xcodeproj -scheme ViewingModels \
+            -destination "id=${{ steps.simulator.outputs.udid }}" -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -resultBundlePath "$RUNNER_TEMP/Sample-${{ matrix.device }}.xcresult" CODE_SIGNING_ALLOWED=NO
+      - name: Keep the test results and screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sample-${{ matrix.device }}
+          path: ${{ runner.temp }}/Sample-${{ matrix.device }}.xcresult
+          retention-days: 14

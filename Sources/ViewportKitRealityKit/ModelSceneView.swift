@@ -33,6 +33,8 @@ public struct ModelSceneView<Overlay: View>: View {
     }
 
     public var body: some View {
+        // Reading the home bounds here brings the viewport up to date when they change.
+        let _ = scene.bounds
         ViewportView(camera: $camera, renderer: scene, interaction: scene) { _ in
             RealityView { content in
                 content.camera = .virtual
@@ -40,6 +42,9 @@ public struct ModelSceneView<Overlay: View>: View {
                 content.add(entities.camera)
                 content.add(entities.light)
                 entities.attach(to: scene)
+                entities.frames = content.subscribe(to: SceneEvents.Update.self) { [entities] _ in
+                    entities.didUpdate()
+                }
             } update: { _ in
                 _ = scene.revision
                 entities.sync(scene)
@@ -126,7 +131,7 @@ public struct ModelViewer: View {
         }
         let scene = ModelScene()
         scene.isEditable = false
-        scene.add(mesh, name: name)
+        await scene.add(mesh, name: name)
         scene.selection = nil
         self.scene = scene
     }
@@ -141,10 +146,13 @@ final class ModelSceneEntities {
     let camera = PerspectiveCamera()
     let light = DirectionalLight()
     private let handles = Entity()
-    private let stage = ModelEntity()
+    private let stage = Entity()
+    private var drawnStage: ViewportBounds?
     private var objectEntities: [ModelObject.ID: (entity: Entity, parts: [ModelEntity])] = [:]
     private var handleEntities: [ModelHandle: ModelEntity] = [:]
     private weak var scene: ModelScene?
+    /// The subscription to RealityKit's frame updates, for ``ModelScene/loadTimings``.
+    var frames: EventSubscription?
 
     /// Millimeters with Z up to meters with Y up.
     static let rootRotation = simd_quatf(angle: -.pi / 2, axis: SIMD3(1, 0, 0))
@@ -181,7 +189,7 @@ final class ModelSceneEntities {
             objectEntities[id] = nil
         }
         for object in scene.objects {
-            let entry = objectEntities[object.id] ?? makeEntity(object)
+            let entry = objectEntities[object.id] ?? makeEntity(object, in: scene)
             objectEntities[object.id] = entry
             entry.entity.transform = Transform(matrix: object.transform.matrix)
             let selected = scene.selection == object.id
@@ -190,31 +198,55 @@ final class ModelSceneEntities {
                 entity.model?.materials = [Self.material(part.color, selected: selected, hovered: hovered)]
             }
         }
-        if let box = scene.stage {
-            stage.model = ModelComponent(mesh: .generateBox(size: SIMD3(box.size.x, box.size.y, 0.6)),
-                                         materials: [SimpleMaterial(color: .init(white: 0.5, alpha: 0.35), roughness: 1, isMetallic: false)])
-            stage.position = SIMD3(box.center.x, box.center.y, box.min.z - 0.4)
-        } else {
-            stage.model = nil
+        if scene.stage != drawnStage {
+            drawnStage = scene.stage
+            for child in Array(stage.children) { child.removeFromParent() }
+            if let box = scene.stage { for entity in Self.plate(box) { stage.addChild(entity) } }
         }
         layoutHandles(scene, camera: scene.camera)
     }
 
-    private func makeEntity(_ object: ModelObject) -> (Entity, [ModelEntity]) {
+    /// An entity for the object, empty until RealityKit has built its meshes, which it does
+    /// without holding up the main actor.
+    private func makeEntity(_ object: ModelObject, in scene: ModelScene) -> (Entity, [ModelEntity]) {
+        let start = ContinuousClock.now
         let entity = Entity()
-        var parts: [ModelEntity] = []
-        for part in object.mesh.parts {
-            var descriptor = MeshDescriptor(name: part.name ?? object.name)
-            descriptor.positions = MeshBuffers.Positions(part.positions)
-            if let normals = part.normals { descriptor.normals = MeshBuffers.Normals(normals) }
-            descriptor.primitives = .triangles(part.indices)
-            guard let mesh = try? MeshResource.generate(from: [descriptor]) else { continue }
-            let model = ModelEntity(mesh: mesh, materials: [Self.material(part.color, selected: false, hovered: false)])
-            entity.addChild(model)
-            parts.append(model)
-        }
         root.addChild(entity)
-        return (entity, parts)
+        let id = object.id
+        let mesh = object.mesh, name = object.name
+        Task { @MainActor [weak self, weak scene] in
+            // Copying a big mesh into RealityKit's buffers takes a while, so it happens off the
+            // main actor; the descriptors aren't Sendable, but nothing else holds them.
+            let descriptors = await Task.detached(priority: .userInitiated) {
+                Unchecked(mesh.parts.map { part in
+                    var descriptor = MeshDescriptor(name: part.name ?? name)
+                    descriptor.positions = MeshBuffers.Positions(part.positions)
+                    if let normals = part.normals { descriptor.normals = MeshBuffers.Normals(normals) }
+                    descriptor.primitives = .triangles(part.indices)
+                    return descriptor
+                })
+            }.value.value
+            var parts: [ModelEntity] = []
+            for descriptor in descriptors {
+                guard let mesh = try? await MeshResource(from: [descriptor]) else { continue }
+                let model = ModelEntity(mesh: mesh, materials: [])
+                entity.addChild(model)
+                parts.append(model)
+            }
+            guard let self, let scene, self.objectEntities[id] != nil else { return }
+            self.objectEntities[id] = (entity, parts)
+            if scene.pendingDraw?.id == id { scene.loadTimings?.meshes = .now - start }
+            self.sync(scene)
+        }
+        return (entity, [])
+    }
+
+    /// Records the first frame after the object added last was built.
+    func didUpdate() {
+        guard let scene, let pending = scene.pendingDraw, scene.loadTimings?.meshes != nil,
+              objectEntities[pending.id] != nil else { return }
+        scene.loadTimings?.firstFrame = .now - pending.added
+        scene.pendingDraw = nil
     }
 
     /// Places RealityKit's camera where the viewport camera is.
@@ -225,7 +257,7 @@ final class ModelSceneEntities {
                                                 SIMD3(m.columns.2.x, m.columns.2.y, m.columns.2.z)))
         camera.orientation = Self.rootRotation * rotation
         camera.position = Self.rootRotation.act(viewport.position) * 0.001
-        let radius = max(scene?.bounds.map { simd_length($0.size) } ?? 1_000, 100)
+        let radius = max(scene?.drawnBounds.map { simd_length($0.size) } ?? 1_000, 100)
         camera.camera.near = max(viewport.distance * 0.001 * 0.01, 0.0005)
         camera.camera.far = (viewport.distance + radius * 4) * 0.001
         camera.camera.fieldOfViewInDegrees = viewport.verticalFieldOfView * 180 / .pi
@@ -286,6 +318,45 @@ final class ModelSceneEntities {
         return arrow
     }
 
+    /// A printer's bed under `box`: a light slab whose top is the plate, with lines every 10 mm
+    /// and stronger ones every 50 mm and at the edges.
+    static func plate(_ box: ViewportBounds) -> [Entity] {
+        let bed = ModelEntity(mesh: .generateBox(size: SIMD3(box.size.x, box.size.y, 1)),
+                              materials: [SimpleMaterial(color: .init(white: 0.9, alpha: 1), roughness: 1, isMetallic: false)])
+        bed.position = SIMD3(box.center.x, box.center.y, box.min.z - 0.5)
+        let lift: Float = 0.1
+        func lines(every step: Float, width: Float, edges: Bool, white: CGFloat) -> ModelEntity? {
+            var positions: [SIMD3<Float>] = []
+            var indices: [UInt32] = []
+            func quad(_ a: SIMD2<Float>, _ b: SIMD2<Float>) {
+                let base = UInt32(positions.count)
+                positions += [SIMD3(a.x, a.y, box.min.z + lift), SIMD3(b.x, a.y, box.min.z + lift),
+                              SIMD3(b.x, b.y, box.min.z + lift), SIMD3(a.x, b.y, box.min.z + lift)]
+                indices += [base, base + 1, base + 2, base, base + 2, base + 3]
+            }
+            func marks(_ low: Float, _ high: Float) -> [Float] {
+                var values = stride(from: (low / step).rounded(.up) * step, through: high, by: step).filter { $0 > low && $0 < high }
+                if edges { values += [low, high] }
+                return values
+            }
+            let half = width / 2
+            for x in marks(box.min.x, box.max.x) {
+                quad(SIMD2(max(x - half, box.min.x), box.min.y), SIMD2(min(x + half, box.max.x), box.max.y))
+            }
+            for y in marks(box.min.y, box.max.y) {
+                quad(SIMD2(box.min.x, max(y - half, box.min.y)), SIMD2(box.max.x, min(y + half, box.max.y)))
+            }
+            guard !indices.isEmpty else { return nil }
+            var descriptor = MeshDescriptor(name: "plate grid")
+            descriptor.positions = MeshBuffers.Positions(positions)
+            descriptor.primitives = .triangles(indices)
+            guard let mesh = try? MeshResource.generate(from: [descriptor]) else { return nil }
+            return ModelEntity(mesh: mesh, materials: [UnlitMaterial(color: .init(white: white, alpha: 1))])
+        }
+        return [bed] + [lines(every: 10, width: 0.25, edges: false, white: 0.75),
+                        lines(every: 50, width: 0.6, edges: true, white: 0.55)].compactMap { $0 }
+    }
+
     /// A flat unit ring in the XY plane.
     static func ring(color: PlatformColor) -> ModelEntity {
         var positions: [SIMD3<Float>] = []
@@ -319,6 +390,12 @@ final class ModelSceneEntities {
         return scene
     }()
     ModelSceneView(scene: scene, camera: $camera)
+}
+
+/// Hands a value that isn't `Sendable` from one task to another that becomes its only owner.
+struct Unchecked<Value>: @unchecked Sendable {
+    let value: Value
+    init(_ value: Value) { self.value = value }
 }
 
 #if canImport(UIKit)

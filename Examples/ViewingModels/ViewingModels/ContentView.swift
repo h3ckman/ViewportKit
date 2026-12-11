@@ -12,6 +12,7 @@ struct ContentView: View {
     @State private var importing = false
     @State private var failure: String?
     @State private var benchmarking = ProcessInfo.processInfo.arguments.contains("-benchmark")
+    @State private var measuringLoads = false
 
     var body: some View {
         NavigationSplitView {
@@ -23,7 +24,18 @@ struct ContentView: View {
             .navigationTitle("Models")
             .toolbar {
                 Button("Open", systemImage: "folder") { importing = true }
+                Button("Benchmark", systemImage: "timer") { measuringLoads = true }
                 Button("Renderer Benchmark", systemImage: "stopwatch") { benchmarking = true }
+            }
+            .sheet(isPresented: $measuringLoads) {
+                NavigationStack {
+                    BenchmarkScreen()
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Done") { measuringLoads = false }
+                            }
+                        }
+                }
             }
             .fileImporter(isPresented: $importing, allowedContentTypes: ModelFile.contentTypes) { result in
                 do {

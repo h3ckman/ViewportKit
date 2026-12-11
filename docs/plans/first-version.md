@@ -40,13 +40,18 @@ Not shared code by default, a shared spec: `docs/spec.md` holds the interaction 
 | 3 | `ViewportKit` core: camera, input, protocols, overlays, test vectors passing | ViewportKit#1 | done (2026-12-11) |
 | 4 | `ViewportKitFormats`: STL, OBJ, 3MF, PLY, USD/USDZ, glTF/GLB with fixtures | ViewportKit#1 | done (2026-12-11, VK-7) |
 | 5 | `ViewportKitRealityKit` and `ModelViewer`; sample app; DocC | ViewportKit#1 | done (2026-12-11, VK-8); the sample app, snapshots and USDZ export are 5b–5d |
-| 5a | Rust readers (VK-9, forge D-53): the crate, UniFFI bindings, the XCFramework build, the shared conformance suite, fuzzing | ViewportKit#1 | in progress (2026-12-11) |
-| 5b | Sample app (*Viewing 3D models on iPhone and iPad*, `Examples/ViewingModels`): open a file, navigate, select, arrange, share | ViewportKit#1 | done (2026-12-11); not yet run on a device or simulator |
+| 5a | Rust readers (VK-9, forge D-53): the crate, UniFFI bindings, the XCFramework build, the shared conformance suite, fuzzing | ViewportKit#1 | done (2026-12-11) |
+| 5b | Sample app (*Viewing 3D models on iPhone and iPad*, `Examples/ViewingModels`): open a file, navigate, select, arrange, share | ViewportKit#1, #7 | done (2026-12-11); runs on the iPhone and iPad simulators, and CI runs its UI tests on both; not yet tried on a device |
 | 5c | Snapshots and thumbnails as images (Quick Look, file lists, sharing) | ViewportKit#1 | done (2026-12-11, VK-10) |
 | 5d | USDZ export for AR Quick Look | ViewportKit#1 | done (2026-12-11, VK-10; passes `usdchecker --arkit`) |
 | 5e | First binary release of the readers (Alex approves); then the Swift readers are removed | ViewportKit#1 | not started |
 | 6 | First release 0.1.0 (Alex approves) | ViewportKit#1 | not started |
 | 7 | SlicerKit's G-code preview and forge-ios's canvas, Quick Look and AR adopt it (forge `docs/plans/shared-viewport.md`) | SlicerKit#36 | not started |
+
+## Before a release
+- CI is green, including *Sample on iPhone* and *Sample on iPad*: the sample opens every bundled model, in time, on both simulators.
+- Someone has run the sample by hand on a simulator (or a device) and opened a file from Files, a bundled model, and shared one.
+- Nothing whose cost grows with the model runs on the main actor (reading, snapshots, exports).
 
 ## How we'll know it's done
 - A new SwiftUI app shows a 3MF, STL or USDZ file with full navigation in a few lines, using only ViewportKit.
