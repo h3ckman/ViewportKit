@@ -1,0 +1,4 @@
+{
+  "about": "The published ViewportKitRenderFFI.xcframework that Package.swift uses when there is no local build (rust/build); written by scripts/release-binaries.sh. Without it, ViewportKitWGPU is empty.",
+  "binary": null
+}
