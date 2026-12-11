@@ -18,7 +18,12 @@ to the plate; on iPhone the split view collapses into a stack.
 Open `ViewingModels.xcodeproj` in Xcode 27 or later. The project depends on ViewportKit through
 the repository's root package (`../..`), so it builds the code in your checkout, and uses three
 products: ViewportKit (camera and gestures), ViewportKitFormats (the readers), and
-ViewportKitRealityKit (the scene and its view). It needs iOS 18 for `RealityView`.
+ViewportKitRealityKit (the scene and its view), and ViewportKitWGPU (the wgpu renderer,
+forge D-56). It needs iOS 18 for `RealityView`.
+
+The Rust libraries (the readers and the renderer) come from the release that `rust/*.lock.json`
+names. A local build replaces them: `scripts/build-formats.sh` and `scripts/build-render.sh`
+write `rust/build/`, which `Package.swift` prefers.
 
 To run on a device, create `Configuration/Team.local.xcconfig` (Git ignores it) with your team,
 for example `DEVELOPMENT_TEAM = ABCDE12345`. The simulator needs nothing.
@@ -44,6 +49,34 @@ The Share button shares `scene.export(named:)`, a `ModelExport`: a copy of the o
 that becomes a USDZ in metres with Y up, which AR Quick Look shows at its real size, or a
 1024-pixel PNG drawn on the CPU. Both are made off the main actor, only when someone shares:
 their cost grows with the model, and on the main actor they would freeze the screen.
+
+## Draw with wgpu or RealityKit
+
+The plate draws with ViewportKit's wgpu renderer when it's linked, and with RealityKit otherwise.
+The Renderer menu (the cube in the toolbar) switches between the two on the same scene, so the
+same model, camera, selection and handles can be compared. Both draw at up to 120 frames a
+second on ProMotion screens: the app sets `CADisableMinimumFrameDurationOnPhone`.
+
+## Test the viewport on your iPhone
+
+1. **Sign and install.**
+   - Create `Configuration/Team.local.xcconfig` with your team, for example `DEVELOPMENT_TEAM = ABCDE12345`. A free personal team works; its builds run for 7 days, then need installing again.
+   - Choose your iPhone as the run destination and Run (⌘R).
+   - The first time, turn on Developer Mode on the iPhone (Settings › Privacy & Security), and trust the developer under Settings › General › VPN & Device Management.
+2. **Try the plate.** Open Pair or Cube, or a big STL or 3MF from Files (the folder button).
+   - Orbit with one finger, pan with two, pinch to zoom. Double-tap empty space to go home, or a part to fit it.
+   - Tap to select. Drag the selected part, or its arrows, to move it.
+   - Switch the tool (Move, Rotate, Scale) in the toolbar, and undo with two fingers.
+   - Drag a part past the plate's edge: what lies outside the build volume turns red with stripes.
+   - Compare with the Renderer menu: wgpu, then RealityKit.
+3. **Run the renderer benchmark.** Open the stopwatch in the toolbar (Renderer Benchmark).
+   - For each renderer (wgpu, RealityKit) and size (20 k, 1 M, 5 M triangles), tap Run and keep the phone still until a result line appears.
+   - Each line gives:
+     - the first frame;
+     - orbit frames per second on the screen's refresh rate, with median and 95th-percentile frame times and slow frames (over one and a half refresh intervals);
+     - picking time;
+     - memory added.
+   - Send the lines (a screenshot is fine). They're forge D-56's device gate: wgpu replaces the RealityKit plate when it's no worse on these, with orbit and scrub at 120 Hz.
 
 ## Measure
 

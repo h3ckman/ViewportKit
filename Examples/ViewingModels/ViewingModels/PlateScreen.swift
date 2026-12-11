@@ -3,17 +3,38 @@ import SwiftUI
 import ViewportKit
 import ViewportKitFormats
 import ViewportKitRealityKit
+import ViewportKitWGPU
 
 /// One model on a 235 mm plate: navigate, tap to select, drag to arrange, switch tools, undo,
 /// and share a USDZ or a picture.
 ///
 /// Reading runs off the main actor, and the USDZ and the picture are made only when someone
 /// shares (``ModelExport``), so the main actor never waits on work that grows with the model.
+///
+/// The plate draws with the wgpu renderer when it's linked (forge D-56), or with RealityKit;
+/// the Renderer menu switches between them to compare.
 struct PlateScreen: View {
     let file: ModelFile
     @State private var scene = ModelScene(stage: ViewportBounds(min: .zero, max: SIMD3(235, 235, 250)))
     @State private var camera: ViewportCamera?
     @State private var state = LoadState.loading
+    @AppStorage("PlateRenderer") private var renderer = PlateRenderer.preferred
+    #if canImport(ViewportKitRenderFFI)
+    @State private var wgpu: WGPUPlateRenderer?
+    #endif
+
+    enum PlateRenderer: String, CaseIterable, Identifiable {
+        case wgpu = "wgpu", realityKit = "RealityKit"
+        var id: Self { self }
+        static var available: [PlateRenderer] {
+            #if canImport(ViewportKitRenderFFI)
+            allCases
+            #else
+            [.realityKit]
+            #endif
+        }
+        static var preferred: PlateRenderer { available[0] }
+    }
 
     enum LoadState { case loading, ready, failed(String) }
 
@@ -26,13 +47,25 @@ struct PlateScreen: View {
                 ContentUnavailableView("Can't Open \(file.name)", systemImage: "exclamationmark.triangle",
                                        description: Text(reason))
             case .ready:
-                ModelSceneView(scene: scene, camera: $camera)
-                    .ignoresSafeArea(edges: .bottom)
+                plate.ignoresSafeArea(edges: .bottom)
             }
         }
         .navigationTitle(file.name)
         .toolbar { toolbar }
         .task { await load() }
+    }
+
+    @ViewBuilder
+    private var plate: some View {
+        #if canImport(ViewportKitRenderFFI)
+        if renderer == .wgpu, let wgpu {
+            WGPUModelSceneView(renderer: wgpu, camera: $camera)
+        } else {
+            ModelSceneView(scene: scene, camera: $camera)
+        }
+        #else
+        ModelSceneView(scene: scene, camera: $camera)
+        #endif
     }
 
     @ToolbarContentBuilder
@@ -50,6 +83,11 @@ struct PlateScreen: View {
                 .disabled(!scene.canUndo)
             Button("Redo", systemImage: "arrow.uturn.forward") { scene.redo() }
                 .disabled(!scene.canRedo)
+            Menu("Renderer", systemImage: "cube.transparent") {
+                Picker("Renderer", selection: $renderer) {
+                    ForEach(PlateRenderer.available) { Text($0.rawValue).tag($0) }
+                }
+            }
             ShareLink(item: scene.export(named: file.name), preview: SharePreview(file.name))
                 .disabled(!isReady)
                 .accessibilityIdentifier("Share")
@@ -62,6 +100,9 @@ struct PlateScreen: View {
             let url = file.url
             let mesh = try await Task.detached(priority: .userInitiated) { try ViewportMesh(contentsOf: url) }.value
             await scene.add(mesh, name: file.name)
+            #if canImport(ViewportKitRenderFFI)
+            wgpu = WGPUPlateRenderer(scene: scene)
+            #endif
             state = .ready
         } catch {
             state = .failed(error.localizedDescription)
