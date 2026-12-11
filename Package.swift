@@ -65,7 +65,7 @@ let package = Package(
         .testTarget(name: "ViewportKitTests", dependencies: ["ViewportKit"]),
         // Readers for common 3D files into a plain mesh: the Rust readers when linked, Swift
         // readers otherwise, Model I/O for USD.
-        .target(name: "ViewportKitFormats", dependencies: rust.dependencies),
+        .target(name: "ViewportKitFormats", dependencies: ["ViewportKit"] + rust.dependencies),
         .testTarget(name: "ViewportKitFormatsTests", dependencies: ["ViewportKitFormats"]),
     ] + rust.targets + realityKitTargets
 )

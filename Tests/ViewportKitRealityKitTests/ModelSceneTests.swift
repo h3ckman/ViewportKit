@@ -143,3 +143,24 @@ struct ModelSceneTests {
         #expect(close(camera.target.x, 117.5) && camera.distance < input.home.distance / 3)
     }
 }
+
+@Suite("Model scene snapshots")
+@MainActor
+struct ModelSceneSnapshotTests {
+    @Test("A snapshot draws the objects where they're placed")
+    func snapshot() {
+        let scene = ModelScene()
+        let id = scene.add(cube(), name: "Cube")
+        let camera = ViewportCamera(target: .zero, yaw: 0, pitch: 0.3, distance: 150)
+        func middle(_ image: ViewportImage) -> Double {
+            var sum = 0, count = 0
+            for y in 0..<image.height { for x in 0..<image.width where image[x, y].w > 0 { sum += x; count += 1 } }
+            return count > 0 ? Double(sum) / Double(count) : -1
+        }
+        let centered = scene.snapshot(width: 40, height: 40, camera: camera)
+        #expect(abs(middle(centered) - 19.5) < 1)
+        scene.setTransform(ModelTransform(translation: SIMD3(25, 0, 0)), of: id)
+        let moved = scene.snapshot(width: 40, height: 40, camera: camera)
+        #expect(middle(moved) > 25, "moved to the right")
+    }
+}

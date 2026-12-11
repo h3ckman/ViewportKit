@@ -11,6 +11,7 @@
 | VK-7 | Our own readers for STL, OBJ, PLY, 3MF and glTF/GLB (portable, tested on Linux, units and axes explicit, with a ZIP and DEFLATE reader for 3MF); Model I/O only for USD, which it alone reads well | 2026-12-11 |
 | VK-8 | `ViewportKitRealityKit` draws with a `RealityView` (iOS 18, macOS 15) whose camera follows `ViewportCamera`; picking and handle drags use our own ray casts, so tests and every renderer agree; read-only views report objects as not movable | 2026-12-11 |
 | VK-9 | The file readers are a Rust crate (`rust/`, forge D-53), shipped to Apple platforms as an XCFramework through UniFFI and to Android later; ZIP through the `zip` crate; one conformance suite (`spec/formats`) for every implementation; Model I/O stays the Apple path for USD. Supersedes VK-7's Swift readers, which stay as the fallback until the first binary release | 2026-12-11 |
+| VK-10 | Snapshots are drawn on the CPU (`ViewportSnapshot`), and USDZ is our own USD text in a USDZ package; Model I/O's USD export was tried and not used | 2026-12-11 |
 
 ## VK-4 · Apple's pieces, rule by rule (2026-12-11)
 Evaluated against the iOS 17 / macOS 14 floor (SlicerKit's G-code preview uses ViewportKit and stays on iOS 17).
@@ -46,4 +47,8 @@ Evaluated against the iOS 17 / macOS 14 floor (SlicerKit's G-code preview uses V
 - **Conformance:** `spec/formats/expected.json` with the fixtures in `spec/formats/fixtures` is the suite every implementation passes: the Rust crate's `conformance` test, Swift's `ViewportKitFormatsTests` with either reader, and a Kotlin binding later. Fuzzing with `cargo-fuzz` runs weekly per format.
 - **The Swift readers stay as the fallback for now:** `Package.swift` uses the local XCFramework when it exists, else the release `rust/formats.lock.json` names, else the Swift readers. No release exists yet (binary releases need Alex's approval), so without the fallback the package's formats wouldn't work for anyone who just adds it. Once the first binary release is in the lock file, the Swift parsing code goes.
 - **USD** stays on Model I/O (VK-7).
+
+## VK-10 · Snapshots and USDZ (2026-12-11)
+- **Snapshots** (`ViewportSnapshot`, `ModelScene.snapshot`) are drawn on the CPU: a depth buffer, perspective-correct depth, a light over the viewer's shoulder, 2×2 supersampling, premultiplied sRGB out (`ViewportImage`, `cgImage`). Quick Look thumbnail extensions have little memory and may have no GPU, and the same code runs on Linux and in tests. `RealityRenderer` (iOS 18) is the GPU alternative if quality ever needs it.
+- **USDZ** (`ViewportMesh.writeUSDZ`, `ModelScene.writeUSDZ`): Model I/O can't write `.usdz` (`canExportFileExtension("usdz")` is false), and its `.usdc` export of our meshes came out with no points or normals, a wrong extent, mistyped shader inputs and no `metersPerUnit` (checked with `usdcat` and `usdchecker`). So ViewportKit writes the stage as USD text (metres, Y up, one mesh and one `UsdPreviewSurface` per part) and packages it as USDZ itself: an uncompressed ZIP whose entries start on 64-byte boundaries. Apple's `usdchecker --arkit` accepts it, and a test runs that check wherever the tool exists. Large meshes make large text; a binary (`usdc`) writer is the lever if that matters.
 
