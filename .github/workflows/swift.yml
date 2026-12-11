@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: MPL-2.0
+# Builds and tests ViewportKit: the camera maths and gesture rules on Linux and macOS (with the
+# spec's test vectors), the whole package for the iOS Simulator, and the DocC catalog.
+name: Swift
+
+on:
+  pull_request:
+    paths: ["Package.swift", "Sources/**", "Tests/**", "spec/**", ".github/workflows/swift.yml"]
+  push:
+    branches: [main]
+    paths: ["Package.swift", "Sources/**", "Tests/**", "spec/**", ".github/workflows/swift.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: swift-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Official Swift image, pinned by digest (tag 6.4.3-noble).
+    container: swift:6.4.3-noble@sha256:2bc2056cd84d930f86b8a292858f7696b0e469e95d06cd74f4a542666dd32222
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: swift --version
+      - run: swift build
+      - run: swift test
+
+  apple:
+    name: macOS, iOS Simulator, DocC
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: xcodebuild -version && swift --version
+      - run: swift test
+      - name: Build for the iOS Simulator
+        run: |
+          xcodebuild build -scheme ViewportKit -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" CODE_SIGNING_ALLOWED=NO
+      - name: Build the documentation
+        run: |
+          xcodebuild docbuild -scheme ViewportKit -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" CODE_SIGNING_ALLOWED=NO

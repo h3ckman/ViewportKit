@@ -1,0 +1,104 @@
+{
+  "camera" : {
+    "distance" : 700,
+    "pitch" : 0.52359873,
+    "roll" : 0,
+    "target" : [
+      117.5,
+      117.5,
+      62.5
+    ],
+    "verticalFieldOfView" : 0.6981316,
+    "yaw" : 0
+  },
+  "events" : [
+    {
+      "key" : "=",
+      "modifiers" : [
+        "command"
+      ],
+      "type" : "key"
+    },
+    {
+      "key" : "=",
+      "modifiers" : [
+        "command"
+      ],
+      "type" : "key"
+    },
+    {
+      "key" : "-",
+      "modifiers" : [
+        "command"
+      ],
+      "type" : "key"
+    }
+  ],
+  "expect" : {
+    "atHome" : false,
+    "camera" : {
+      "distance" : 608.6957,
+      "pitch" : 0.52359873,
+      "roll" : 0,
+      "target" : [
+        117.5,
+        117.5,
+        62.5
+      ],
+      "verticalFieldOfView" : 0.6981316,
+      "yaw" : 0
+    },
+    "content" : [
+
+    ]
+  },
+  "name" : "25-command-keys",
+  "rule" : "⌘+ and ⌘− zoom 1.15×",
+  "scene" : {
+    "bounds" : {
+      "max" : [
+        235,
+        235,
+        250
+      ],
+      "min" : [
+        0,
+        0,
+        0
+      ]
+    },
+    "boxes" : [
+      {
+        "id" : 1,
+        "max" : [
+          127.5,
+          127.5,
+          20
+        ],
+        "min" : [
+          107.5,
+          107.5,
+          0
+        ]
+      },
+      {
+        "id" : 2,
+        "max" : [
+          50,
+          170,
+          20
+        ],
+        "min" : [
+          30,
+          150,
+          0
+        ]
+      }
+    ],
+    "selected" : 1
+  },
+  "view" : {
+    "x" : 800,
+    "y" : 600
+  }
+}

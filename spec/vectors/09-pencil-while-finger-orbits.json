@@ -1,0 +1,133 @@
+{
+  "camera" : {
+    "distance" : 700,
+    "pitch" : 0.52359873,
+    "roll" : 0,
+    "target" : [
+      117.5,
+      117.5,
+      62.5
+    ],
+    "verticalFieldOfView" : 0.6981316,
+    "yaw" : 0
+  },
+  "events" : [
+    {
+      "location" : {
+        "x" : 40,
+        "y" : 40
+      },
+      "source" : "touch",
+      "start" : {
+        "x" : 40,
+        "y" : 40
+      },
+      "type" : "dragBegan"
+    },
+    {
+      "location" : {
+        "x" : 316.28551483154297,
+        "y" : 326.15818977355957
+      },
+      "source" : "pencil",
+      "start" : {
+        "x" : 316.28551483154297,
+        "y" : 326.15818977355957
+      },
+      "type" : "dragBegan"
+    },
+    {
+      "location" : {
+        "x" : 90,
+        "y" : 40
+      },
+      "source" : "touch",
+      "type" : "dragChanged"
+    },
+    {
+      "location" : {
+        "x" : 326.28551483154297,
+        "y" : 326.15818977355957
+      },
+      "source" : "pencil",
+      "type" : "dragChanged"
+    },
+    {
+      "source" : "pencil",
+      "type" : "dragEnded"
+    },
+    {
+      "source" : "touch",
+      "type" : "dragEnded"
+    }
+  ],
+  "expect" : {
+    "atHome" : false,
+    "camera" : {
+      "distance" : 700,
+      "pitch" : 0.52359873,
+      "roll" : 0,
+      "target" : [
+        117.5,
+        117.5,
+        62.5
+      ],
+      "verticalFieldOfView" : 0.6981316,
+      "yaw" : -0.3490658
+    },
+    "content" : [
+      "begin object 2 fine",
+      "move",
+      "end"
+    ]
+  },
+  "name" : "09-pencil-while-finger-orbits",
+  "rule" : "The Pencil drags while a finger orbits",
+  "scene" : {
+    "bounds" : {
+      "max" : [
+        235,
+        235,
+        250
+      ],
+      "min" : [
+        0,
+        0,
+        0
+      ]
+    },
+    "boxes" : [
+      {
+        "id" : 1,
+        "max" : [
+          127.5,
+          127.5,
+          20
+        ],
+        "min" : [
+          107.5,
+          107.5,
+          0
+        ]
+      },
+      {
+        "id" : 2,
+        "max" : [
+          50,
+          170,
+          20
+        ],
+        "min" : [
+          30,
+          150,
+          0
+        ]
+      }
+    ],
+    "selected" : 1
+  },
+  "view" : {
+    "x" : 800,
+    "y" : 600
+  }
+}

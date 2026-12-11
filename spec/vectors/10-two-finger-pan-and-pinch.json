@@ -1,0 +1,101 @@
+{
+  "camera" : {
+    "distance" : 700,
+    "pitch" : 0.52359873,
+    "roll" : 0,
+    "target" : [
+      117.5,
+      117.5,
+      62.5
+    ],
+    "verticalFieldOfView" : 0.6981316,
+    "yaw" : 0
+  },
+  "events" : [
+    {
+      "location" : {
+        "x" : 520,
+        "y" : 260
+      },
+      "type" : "pinchBegan"
+    },
+    {
+      "scale" : 1.8,
+      "translation" : {
+        "x" : 40,
+        "y" : -20
+      },
+      "type" : "pinchChanged"
+    },
+    {
+      "type" : "pinchEnded"
+    }
+  ],
+  "expect" : {
+    "atHome" : false,
+    "camera" : {
+      "distance" : 388.8889,
+      "pitch" : 0.52359873,
+      "roll" : 0,
+      "target" : [
+        143.92154,
+        120.33086,
+        67.40324
+      ],
+      "verticalFieldOfView" : 0.6981316,
+      "yaw" : 0
+    },
+    "content" : [
+
+    ]
+  },
+  "name" : "10-two-finger-pan-and-pinch",
+  "rule" : "Two fingers pan and pinch zoom toward their center",
+  "scene" : {
+    "bounds" : {
+      "max" : [
+        235,
+        235,
+        250
+      ],
+      "min" : [
+        0,
+        0,
+        0
+      ]
+    },
+    "boxes" : [
+      {
+        "id" : 1,
+        "max" : [
+          127.5,
+          127.5,
+          20
+        ],
+        "min" : [
+          107.5,
+          107.5,
+          0
+        ]
+      },
+      {
+        "id" : 2,
+        "max" : [
+          50,
+          170,
+          20
+        ],
+        "min" : [
+          30,
+          150,
+          0
+        ]
+      }
+    ],
+    "selected" : 1
+  },
+  "view" : {
+    "x" : 800,
+    "y" : 600
+  }
+}

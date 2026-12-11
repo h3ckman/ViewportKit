@@ -1,0 +1,107 @@
+{
+  "camera" : {
+    "distance" : 700,
+    "pitch" : 0.52359873,
+    "roll" : 0,
+    "target" : [
+      117.5,
+      117.5,
+      62.5
+    ],
+    "verticalFieldOfView" : 0.6981316,
+    "yaw" : 0
+  },
+  "events" : [
+    {
+      "location" : {
+        "x" : 55,
+        "y" : 46.25
+      },
+      "source" : "touch",
+      "start" : {
+        "x" : 40,
+        "y" : 40
+      },
+      "type" : "dragBegan"
+    },
+    {
+      "location" : {
+        "x" : 100,
+        "y" : 65
+      },
+      "source" : "touch",
+      "type" : "dragChanged"
+    },
+    {
+      "source" : "touch",
+      "type" : "dragEnded"
+    }
+  ],
+  "expect" : {
+    "atHome" : false,
+    "camera" : {
+      "distance" : 700,
+      "pitch" : 0.6544984,
+      "roll" : 0,
+      "target" : [
+        117.5,
+        117.5,
+        62.5
+      ],
+      "verticalFieldOfView" : 0.6981316,
+      "yaw" : -0.31415924
+    },
+    "content" : [
+
+    ]
+  },
+  "name" : "01-orbit-empty-space",
+  "rule" : "One finger on empty space orbits about the view's center, 0.4° a point",
+  "scene" : {
+    "bounds" : {
+      "max" : [
+        235,
+        235,
+        250
+      ],
+      "min" : [
+        0,
+        0,
+        0
+      ]
+    },
+    "boxes" : [
+      {
+        "id" : 1,
+        "max" : [
+          127.5,
+          127.5,
+          20
+        ],
+        "min" : [
+          107.5,
+          107.5,
+          0
+        ]
+      },
+      {
+        "id" : 2,
+        "max" : [
+          50,
+          170,
+          20
+        ],
+        "min" : [
+          30,
+          150,
+          0
+        ]
+      }
+    ],
+    "selected" : 1
+  },
+  "view" : {
+    "x" : 800,
+    "y" : 600
+  }
+}

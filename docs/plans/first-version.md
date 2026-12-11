@@ -35,9 +35,9 @@ Not shared code by default, a shared spec: `docs/spec.md` holds the interaction 
 ## Steps, in order
 | # | Step | Issue | State |
 |---|---|---|---|
-| 1 | Repo setup: licence, README, agent files, docs layout, CI (docs check, Swift build and tests on macOS and Linux) | ViewportKit#1 | in progress |
-| 2 | Evaluate Apple's pieces; write `docs/spec.md` (rules, numbers, test vectors) | ViewportKit#1 | not started |
-| 3 | `ViewportKit` core: camera, input, protocols, overlays, test vectors passing | ViewportKit#1 | not started |
+| 1 | Repo setup: licence, README, agent files, docs layout, CI (docs check, Swift build and tests on macOS and Linux) | ViewportKit#1 | done (2026-12-11) |
+| 2 | Evaluate Apple's pieces; write `docs/spec.md` (rules, numbers, test vectors) | ViewportKit#1 | done (2026-12-11): VK-4, [`spec.md`](../spec.md), 28 vectors |
+| 3 | `ViewportKit` core: camera, input, protocols, overlays, test vectors passing | ViewportKit#1 | done (2026-12-11) |
 | 4 | `ViewportKitFormats`: STL, OBJ, 3MF, PLY, USD/USDZ, glTF/GLB with fixtures | ViewportKit#1 | not started |
 | 5 | `ViewportKitRealityKit` and `ModelViewer`; sample app; DocC | ViewportKit#1 | not started |
 | 6 | First release 0.1.0 (Alex approves) | ViewportKit#1 | not started |
