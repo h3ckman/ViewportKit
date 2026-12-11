@@ -35,11 +35,13 @@ triple() {
   esac
 }
 
+# Headers in a folder named after the module, so an app that links this and the readers'
+# XCFramework doesn't get two include/module.modulemap files.
 headers="$out/render-headers"
 rm -rf "$headers" "$out/$name.xcframework"
-mkdir -p "$headers"
-cp "$rust/crates/viewportkit-render/include/viewportkit_render.h" "$headers/"
-cat > "$headers/module.modulemap" <<MAP
+mkdir -p "$headers/$name"
+cp "$rust/crates/viewportkit-render/include/viewportkit_render.h" "$headers/$name/"
+cat > "$headers/$name/module.modulemap" <<MAP
 module $name {
     header "viewportkit_render.h"
     export *
