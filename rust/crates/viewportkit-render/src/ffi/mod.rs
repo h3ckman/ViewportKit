@@ -17,6 +17,8 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use crate::{Context, Error, FrameInput, HandleShape, Pick, Scene, Target};
 
+pub mod gcode;
+
 pub const VKR_OK: i32 = 0;
 /// No GPU, or one without what the renderer needs.
 pub const VKR_ERR_UNAVAILABLE: i32 = 1;

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
-# Fuzzing the readers with cargo-fuzz (nightly): `cargo +nightly fuzz run <target>` here.
+# Fuzzing with cargo-fuzz (nightly): `cargo +nightly fuzz run <target>` here. The readers, and
+# the G-code layer's bounds (gcode_bounds).
 [package]
 name = "viewportkit-formats-fuzz"
 version = "0.0.0"
@@ -13,6 +14,7 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 viewportkit-formats = { path = "../crates/viewportkit-formats" }
+viewportkit-render = { path = "../crates/viewportkit-render" }
 
 [workspace]
 
@@ -47,6 +49,13 @@ bench = false
 [[bin]]
 name = "gltf"
 path = "fuzz_targets/gltf.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "gcode_bounds"
+path = "fuzz_targets/gcode_bounds.rs"
 test = false
 doc = false
 bench = false

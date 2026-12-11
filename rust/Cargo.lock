@@ -1305,6 +1305,7 @@ dependencies = [
  "naga",
  "png",
  "pollster",
+ "serde_json",
  "wgpu",
 ]
 
