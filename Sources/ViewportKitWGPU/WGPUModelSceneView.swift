@@ -142,6 +142,9 @@ public final class WGPUPlateRenderer {
     func attach(_ view: WGPUSurfaceView) {
         self.view = view
         let link = CADisplayLink(target: DisplayLinkProxy(self), selector: #selector(DisplayLinkProxy.step(_:)))
+        // Up to 120 Hz on ProMotion screens (with CADisableMinimumFrameDurationOnPhone in the
+        // app's Info.plist); the link pauses when nothing changes, so idle costs nothing.
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
         link.add(to: .main, forMode: .common)
         link.isPaused = true
         displayLink = link

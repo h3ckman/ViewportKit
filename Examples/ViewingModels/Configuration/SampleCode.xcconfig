@@ -8,3 +8,4 @@ SAMPLE_CODE_DISAMBIGUATOR = ${DEVELOPMENT_TEAM}
 
 // ViewportKit's Rust libraries ship arm64 simulator slices only, like SlicerKit's engines.
 EXCLUDED_ARCHS[sdk=iphonesimulator*] = x86_64
+INFOPLIST_FILE = Configuration/Info.plist

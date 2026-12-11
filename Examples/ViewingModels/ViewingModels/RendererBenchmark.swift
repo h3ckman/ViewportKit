@@ -2,6 +2,7 @@
 import QuartzCore
 import simd
 import SwiftUI
+import UIKit
 import ViewportKit
 import ViewportKitFormats
 import ViewportKitRealityKit
@@ -127,6 +128,8 @@ final class Run {
         scene.add(mesh, name: "Torus knot")
         let proxy = LinkProxy(self)
         let link = CADisplayLink(target: proxy, selector: #selector(LinkProxy.tick(_:)))
+        // The display's full rate (120 Hz on ProMotion), so orbit numbers are measured there.
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
         link.add(to: .main, forMode: .common)
         self.link = link
     }
@@ -163,7 +166,10 @@ final class Run {
         link?.invalidate()
         let intervals = zip(ticks.dropFirst(), ticks).map { ($0 - $1) * 1000 }.sorted()
         let median = intervals[intervals.count / 2], p95 = intervals[Int(Double(intervals.count) * 0.95)]
-        let slow = intervals.filter { $0 > 25 }.count
+        // A frame is slow when it took more than one and a half refresh intervals.
+        let refresh = Double(UIScreen.main.maximumFramesPerSecond)
+        let slow = intervals.filter { $0 > 1500 / refresh }.count
+        let fps = Double(intervals.count) / ((ticks.last! - ticks.first!))
         // Picking the middle of the view, as a tap does.
         var pickTimes: [Double] = []
         var hit = false
@@ -180,8 +186,8 @@ final class Run {
         pickTimes.sort()
         var line = String(format: "%@ %@: first %.0f ms", renderer.rawValue, size.rawValue, (firstFrame ?? 0) * 1000)
         if let gpuFirstFrame { line += String(format: " (GPU done %.0f)", gpuFirstFrame * 1000) }
-        line += String(format: " · orbit %.1f/%.1f ms, %d slow · pick %.1f ms%@ · mem +%.0f MB",
-                       median, p95, slow, pickTimes[pickTimes.count / 2], hit ? "" : " (miss)", Memory.footprintMB() - memoryBefore)
+        line += String(format: " · orbit %.0f fps on a %.0f Hz screen, %.1f/%.1f ms, %d slow · pick %.1f ms%@ · mem +%.0f MB",
+                       fps, refresh, median, p95, slow, pickTimes[pickTimes.count / 2], hit ? "" : " (miss)", Memory.footprintMB() - memoryBefore)
         if !drawTimes.isEmpty {
             let draws = drawTimes.sorted()
             line += String(format: " · draw call %.2f ms", draws[draws.count / 2] * 1000)
