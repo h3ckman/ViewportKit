@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
+# Keep both sides when two branches add log entries at the same place.
+docs/log/*.md merge=union
+docs/session-log.md merge=union
