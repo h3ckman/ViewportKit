@@ -1,0 +1,16 @@
+# The fallback when a release uses GitHub's generated notes (forge D-57). Normally the release
+# body comes from each PR's release-note block (h3ckman/forge tools/release/notes.py); the
+# release-note check labels every PR with its category, so the generated notes group the same way.
+changelog:
+  exclude:
+    labels: ["note:none"]
+    authors: [dependabot, github-actions]
+  categories:
+    - title: New
+      labels: ["note:new", "type:feature"]
+    - title: Improved
+      labels: ["note:improved"]
+    - title: Fixed
+      labels: ["note:fixed", "type:bug"]
+    - title: Under the hood
+      labels: ["*"]
