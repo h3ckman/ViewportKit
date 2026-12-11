@@ -31,10 +31,14 @@ public struct ViewportHit<Handle: Hashable & Sendable, Object: Hashable & Sendab
         public var isSelected: Bool
         /// Millimeters from the camera along the viewing direction, to the surface under the point.
         public var depth: Float
-        public init(_ object: Object, isSelected: Bool, depth: Float) {
+        /// Whether drags may move it; a read-only view reports objects (for orbiting about them
+        /// and fitting them) without letting them be grabbed.
+        public var isMovable: Bool
+        public init(_ object: Object, isSelected: Bool, depth: Float, isMovable: Bool = true) {
             self.object = object
             self.isSelected = isSelected
             self.depth = depth
+            self.isMovable = isMovable
         }
     }
 
@@ -63,12 +67,12 @@ public enum ViewportDragTarget<Handle: Hashable & Sendable, Object: Hashable & S
     /// it. So: a point on a handle's drawn shape grabs the handle when that part is in front
     /// of the object under the point; a point on the selected object grabs the object (with
     /// `picksUp`, a long press or the Pencil, any object); otherwise the nearest handle within
-    /// reach; otherwise the drag orbits.
+    /// reach; otherwise the drag orbits. Objects that aren't movable are never grabbed.
     public init(_ hit: ViewportHit<Handle, Object>, picksUp: Bool) {
         let objectDepth = hit.object?.depth ?? .infinity
         if let handle = hit.handle, handle.isOnShape, handle.depth < objectDepth {
             self = .handle(handle.handle)
-        } else if let object = hit.object, object.isSelected || picksUp {
+        } else if let object = hit.object, object.isMovable, object.isSelected || picksUp {
             self = .object(object.object)
         } else if let handle = hit.handle {
             self = .handle(handle.handle)

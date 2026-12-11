@@ -82,6 +82,7 @@ struct DragTargetTests {
         #expect(ViewportDragTarget(Hit(object: .init(1, isSelected: true, depth: 100)), picksUp: false) == .object(1))
         #expect(ViewportDragTarget(Hit(object: .init(2, isSelected: false, depth: 100)), picksUp: false) == .camera)
         #expect(ViewportDragTarget(Hit(object: .init(2, isSelected: false, depth: 100)), picksUp: true) == .object(2))
+        #expect(ViewportDragTarget(Hit(object: .init(1, isSelected: true, depth: 100, isMovable: false)), picksUp: true) == .camera)
     }
 
     @Test("A handle behind the object doesn't steal the touch; one in front does")
