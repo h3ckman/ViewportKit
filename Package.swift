@@ -30,38 +30,41 @@ let realityKitTargets: [Target] = []
 // scripts/build-formats.sh when it exists, else the release rust/formats.lock.json names.
 // Without either, ViewportKitFormats reads with its Swift readers.
 func rustReaders() -> (targets: [Target], dependencies: [Target.Dependency]) {
-    #if canImport(Darwin)
-    let root = Context.packageDirectory + "/rust"
-    let binary: Target
-    if FileManager.default.fileExists(atPath: root + "/build/ViewportKitFormatsFFI.xcframework") {
-        binary = .binaryTarget(name: "ViewportKitFormatsFFI", path: "rust/build/ViewportKitFormatsFFI.xcframework")
-    } else if let data = FileManager.default.contents(atPath: root + "/formats.lock.json"),
-              let lock = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let release = lock["binary"] as? [String: Any],
-              let url = release["url"] as? String, let checksum = release["checksum"] as? String {
-        binary = .binaryTarget(name: "ViewportKitFormatsFFI", url: url, checksum: checksum)
-    } else {
-        return ([], [])
-    }
+    guard let binary = rustBinary("ViewportKitFormatsFFI", lock: "formats.lock.json") else { return ([], []) }
     return ([binary, .target(name: "ViewportKitFormatsRust", dependencies: ["ViewportKitFormatsFFI"])],
             ["ViewportKitFormatsRust"])
-    #else
-    return ([], [])
-    #endif
 }
 
 let rust = rustReaders()
 
-// The wgpu renderer (rust/crates/viewportkit-render): ViewportKitWGPU draws a ModelScene with it
-// when scripts/build-render.sh has built the XCFramework, and is empty otherwise.
+/// A Rust XCFramework: the local build in rust/build when it exists, else the release its lock
+/// file in rust/ names, else nil.
+func rustBinary(_ name: String, lock: String) -> Target? {
+    #if canImport(Darwin)
+    let root = Context.packageDirectory + "/rust"
+    if FileManager.default.fileExists(atPath: root + "/build/\(name).xcframework") {
+        return .binaryTarget(name: name, path: "rust/build/\(name).xcframework")
+    }
+    guard let data = FileManager.default.contents(atPath: root + "/" + lock),
+          let file = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          let release = file["binary"] as? [String: Any],
+          let url = release["url"] as? String, let checksum = release["checksum"] as? String else { return nil }
+    return .binaryTarget(name: name, url: url, checksum: checksum)
+    #else
+    return nil
+    #endif
+}
+
+// The wgpu renderer (rust/crates/viewportkit-render, forge D-56): ViewportKitWGPU draws a
+// ModelScene with it, from the local build or the release rust/render.lock.json names, and is
+// empty without either.
 func wgpuRenderer() -> (products: [Product], targets: [Target]) {
     #if canImport(Darwin)
-    let built = FileManager.default.fileExists(atPath: Context.packageDirectory + "/rust/build/ViewportKitRenderFFI.xcframework")
-    let binary: [Target] = built ? [.binaryTarget(name: "ViewportKitRenderFFI", path: "rust/build/ViewportKitRenderFFI.xcframework")] : []
-    let ffi: [Target.Dependency] = built ? ["ViewportKitRenderFFI"] : []
+    let binary = rustBinary("ViewportKitRenderFFI", lock: "render.lock.json")
     return ([.library(name: "ViewportKitWGPU", targets: ["ViewportKitWGPU"])],
-            binary + [.target(name: "ViewportKitWGPU",
-                              dependencies: ["ViewportKit", "ViewportKitFormats", "ViewportKitRealityKit"] + ffi,
+            (binary.map { [$0] } ?? []) + [.target(name: "ViewportKitWGPU",
+                              dependencies: ["ViewportKit", "ViewportKitFormats", "ViewportKitRealityKit"]
+                                  + (binary == nil ? [] : ["ViewportKitRenderFFI"]),
                               linkerSettings: [.linkedFramework("Metal"), .linkedFramework("QuartzCore")])])
     #else
     return ([], [])

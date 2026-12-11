@@ -141,6 +141,10 @@ public final class WGPUPlateRenderer {
 
     func attach(_ view: WGPUSurfaceView) {
         self.view = view
+        // Another view of the same scene (a RealityKit one, say) may have taken the hooks.
+        scene.onDraw = { [weak self] _ in self?.cameraMoved() }
+        installPicker()
+        displayLink?.invalidate()
         let link = CADisplayLink(target: DisplayLinkProxy(self), selector: #selector(DisplayLinkProxy.step(_:)))
         // Up to 120 Hz on ProMotion screens (with CADisableMinimumFrameDurationOnPhone in the
         // app's Info.plist); the link pauses when nothing changes, so idle costs nothing.
@@ -246,6 +250,18 @@ public final class WGPUPlateRenderer {
         }
         guard let context else { return }
         _ = vkr_scene_set_handles(context.handle, handle, handles, handles.count)
+    }
+
+    /// Gives the scene back when the view goes: picking falls back to its ray cast, and the
+    /// display link stops.
+    func detach() {
+        scene.objectPicker = nil
+        scene.onDraw = nil
+        displayLink?.invalidate()
+        displayLink = nil
+        if let target { vkr_target_destroy(target) }
+        target = nil
+        view = nil
     }
 
     func requestDraw() {
@@ -376,5 +392,9 @@ struct WGPUSurface: UIViewRepresentable {
     }
 
     func updateUIView(_ view: WGPUSurfaceView, context: Context) {}
+
+    static func dismantleUIView(_ view: WGPUSurfaceView, coordinator: ()) {
+        view.renderer?.detach()
+    }
 }
 #endif

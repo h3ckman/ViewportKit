@@ -1,4 +1,8 @@
 {
-  "about": "The published ViewportKitFormatsFFI.xcframework that Package.swift uses when there is no local build (rust/build). Null until the first release, which Alex approves; until then the Swift readers are the fallback.",
-  "binary": null
+  "about": "The published ViewportKitFormatsFFI.xcframework that Package.swift uses when there is no local build (rust/build); written by scripts/release-binaries.sh.",
+  "binary": {
+    "version": "0.1.0",
+    "url": "https://github.com/h3ckman/ViewportKit/releases/download/0.1.0/ViewportKitFormatsFFI.xcframework.zip",
+    "checksum": "b2844f209f1055810a9697b2fb36e0853c540443a607377faba5ce0a4bb593c1"
+  }
 }
