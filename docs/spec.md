@@ -1,6 +1,6 @@
 # ViewportKit interaction spec
 
-**Status:** current for 0.1 (2026-12-11) · **Updated:** 2026-12-11
+**Status:** current for 0.1 (2026-12-11) · **Updated:** 2026-12-11 (the G-code move buffer)
 
 What every ViewportKit implementation does with a camera and with input, stated so another implementation (Kotlin on Android, later) can match it exactly. The Swift reference is `ViewportCamera` and `ViewportInput`; the test vectors in [`spec/vectors`](../spec/vectors) are the contract. Decisions behind it: [`decisions.md`](decisions.md) VK-4 and VK-5.
 
@@ -92,3 +92,27 @@ Every reader turns bytes into parts (positions, optional normals and colours, tr
 
 The conformance suite is [`spec/formats/expected.json`](../spec/formats/expected.json) with the files in `spec/formats/fixtures`: each case names a file (or inline bytes), options, and the unit, triangle and part counts, part names, bounds, enclosed volume, normals and colours a reader must produce, or the error it must give (`tooLarge`, `malformed`, `empty`). The Rust crate and the Swift package both run it.
 
+
+## The G-code move buffer
+What the G-code layer draws from, so any G-code reader can feed it (SlicerKit's GCodeKit produces it; ViewportKit never depends on SlicerKit). A document of *n* moves is two arrays, little-endian, uploaded once:
+
+- **Points:** *n* + 1 positions, 12 bytes each (`x`, `y`, `z` as 32-bit floats, packed), millimetres with Z up. Move *m* runs from point *m* to point *m* + 1, so moves are continuous; a reader that meets a gap inserts a zero-width travel.
+- **Segments:** *n* records of 16 bytes: `width` (mm), `height` (mm), `speed` (mm/s), each a 32-bit float, then `info`, a 32-bit unsigned integer: kind in bits 0–7, line type in 8–15 (an index into the palette's 256 line types, which the reader assigns), tool in 16–23 (from 0), fan in 24–31 (0–255).
+
+That's 28 bytes a move. **Kinds:** 0 travel, 1 extrusion; every other value (GCodeKit writes 2 for a retraction) draws nothing.
+
+**What's drawn**, for moves `first ..< first + count` of the document:
+- An **extrusion** whose line type is visible and which is at least 0.00001 mm long is a bead: a prism along the move with a diamond cross-section `max(width, 0.05)` wide and `max(height, 0.05)` tall whose top edge is the path (the nozzle's tip sits on the bead), with pointed ends reaching half the width beyond each end. Normals point away from the axis, so it shades round.
+- A **travel** is a line between its points when travel is shown.
+- The **tool marker**, when shown, is a cone with its tip at a point, as tall as the frame says.
+
+**Colours** (linear RGBA). A colouring picks one of:
+- **line type:** the palette's colour for the line type;
+- **tool:** the palette's tool colour `min(tool, toolCount − 1)`, with `toolCount` clamped to 1…16;
+- a **numeric** value, read through a five-stop gradient: speed; fan as `fan / 255`; height; width; volumetric flow, `max(0, (width − height) · height + π/4 · height²) · speed` (mm³/s). The gradient position is `t = (value − min) / (max − min)`, or 0.5 when `max − min ≤ 0.000001`, clamped to 0…1; stops sit at 0, ¼, ½, ¾ and 1 and colours blend linearly between them.
+
+**Limits:** a scene holds at least one move and at most 1,431,655,763 (so `3 · (m + 1) + 2` fits in 32 bits), and no more than the device's largest storage buffer allows. A draw range that runs past the end is refused, never clamped. Nothing read from a segment is used as an index without a mask or a cap, so hostile files can't read outside the buffers (the `gcode_bounds` fuzz target checks this).
+
+**Palette:** 4752 bytes, laid out as the shader's uniform block and `VKRGCodePalette`: 256 line-type colours, 5 gradient stops, 16 tool colours, travel, marker, bed grid and background (each four floats), then one byte per line type, nonzero where it shows.
+
+The vectors are [`spec/gcode/moves.json`](../spec/gcode/moves.json): each case is a move, its bytes, what's drawn for it and the value each numeric colouring reads, plus tool-colour and gradient cases. The Rust crate runs them (`tests/gcode_spec.rs`); GCodeKit's tests run the same file.

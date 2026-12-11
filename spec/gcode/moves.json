@@ -1,0 +1,426 @@
+{
+  "about": "The G-code move buffer (docs/spec.md, The G-code move buffer): each case is one move, the bytes it is stored as (little-endian; points are this move's start and end, 12 bytes each; segment is its 16 bytes), what the G-code layer draws for it with every line type visible and travel shown, and the value each numeric colouring reads from it. Tolerances: values 1e-5 relative.",
+  "toolColor": [
+    {
+      "tool": 0,
+      "toolCount": 1,
+      "index": 0
+    },
+    {
+      "tool": 3,
+      "toolCount": 4,
+      "index": 3
+    },
+    {
+      "tool": 200,
+      "toolCount": 4,
+      "index": 3
+    },
+    {
+      "tool": 5,
+      "toolCount": 0,
+      "index": 0
+    },
+    {
+      "tool": 40,
+      "toolCount": 40,
+      "index": 15
+    }
+  ],
+  "gradient": [
+    {
+      "value": 30,
+      "min": 30,
+      "max": 100,
+      "t": 0.0
+    },
+    {
+      "value": 100,
+      "min": 30,
+      "max": 100,
+      "t": 1.0
+    },
+    {
+      "value": 65,
+      "min": 30,
+      "max": 100,
+      "t": 0.5
+    },
+    {
+      "value": 5,
+      "min": 30,
+      "max": 100,
+      "t": 0.0
+    },
+    {
+      "value": 500,
+      "min": 30,
+      "max": 100,
+      "t": 1.0
+    },
+    {
+      "value": 42,
+      "min": 7,
+      "max": 7,
+      "t": 0.5
+    }
+  ],
+  "cases": [
+    {
+      "name": "wall",
+      "rule": "An outer wall: an extrusion with its line type, tool 0, fan off",
+      "move": {
+        "start": [
+          10,
+          10,
+          0.2
+        ],
+        "end": [
+          30,
+          10,
+          0.2
+        ],
+        "kind": 1,
+        "feature": 1,
+        "tool": 0,
+        "fan": 0,
+        "width": 0.45,
+        "height": 0.2,
+        "speed": 30.0
+      },
+      "bytes": {
+        "points": "0000204100002041cdcc4c3e0000f04100002041cdcc4c3e",
+        "segment": "6666e63ecdcc4c3e0000f04101010000",
+        "info": "0x00000101"
+      },
+      "draws": "bead",
+      "bead": {
+        "width": 0.45,
+        "height": 0.2
+      },
+      "values": {
+        "speed": 30.0,
+        "fan": 0.0,
+        "height": 0.2,
+        "width": 0.45,
+        "flow": 2.442478
+      }
+    },
+    {
+      "name": "infill-fan-full",
+      "rule": "Infill with the fan at full speed",
+      "move": {
+        "start": [
+          30,
+          10,
+          0.2
+        ],
+        "end": [
+          30,
+          30,
+          0.2
+        ],
+        "kind": 1,
+        "feature": 2,
+        "tool": 0,
+        "fan": 255,
+        "width": 0.5,
+        "height": 0.2,
+        "speed": 100.0
+      },
+      "bytes": {
+        "points": "0000f04100002041cdcc4c3e0000f0410000f041cdcc4c3e",
+        "segment": "0000003fcdcc4c3e0000c842010200ff",
+        "info": "0xff000201"
+      },
+      "draws": "bead",
+      "bead": {
+        "width": 0.5,
+        "height": 0.2
+      },
+      "values": {
+        "speed": 100.0,
+        "fan": 1.0,
+        "height": 0.2,
+        "width": 0.5,
+        "flow": 9.141593
+      }
+    },
+    {
+      "name": "travel",
+      "rule": "A travel move: a line when travel shows, never a bead",
+      "move": {
+        "start": [
+          30,
+          30,
+          0.2
+        ],
+        "end": [
+          10,
+          10,
+          0.4
+        ],
+        "kind": 0,
+        "feature": 0,
+        "tool": 0,
+        "fan": 0,
+        "width": 0.0,
+        "height": 0.0,
+        "speed": 150.0
+      },
+      "bytes": {
+        "points": "0000f0410000f041cdcc4c3e0000204100002041cdcccc3e",
+        "segment": "00000000000000000000164300000000",
+        "info": "0x00000000"
+      },
+      "draws": "travel"
+    },
+    {
+      "name": "retraction",
+      "rule": "A retraction (kind 2) draws nothing",
+      "move": {
+        "start": [
+          10,
+          10,
+          0.4
+        ],
+        "end": [
+          10,
+          10,
+          0.4
+        ],
+        "kind": 2,
+        "feature": 0,
+        "tool": 0,
+        "fan": 0,
+        "width": 0.0,
+        "height": 0.0,
+        "speed": 40.0
+      },
+      "bytes": {
+        "points": "0000204100002041cdcccc3e0000204100002041cdcccc3e",
+        "segment": "00000000000000000000204202000000",
+        "info": "0x00000002"
+      },
+      "draws": "nothing"
+    },
+    {
+      "name": "unknown-kind",
+      "rule": "Kinds other than 0 and 1 draw nothing",
+      "move": {
+        "start": [
+          0,
+          0,
+          0
+        ],
+        "end": [
+          5,
+          0,
+          0
+        ],
+        "kind": 7,
+        "feature": 3,
+        "tool": 0,
+        "fan": 0,
+        "width": 0.4,
+        "height": 0.2,
+        "speed": 20.0
+      },
+      "bytes": {
+        "points": "0000000000000000000000000000a0400000000000000000",
+        "segment": "cdcccc3ecdcc4c3e0000a04107030000",
+        "info": "0x00000307"
+      },
+      "draws": "nothing"
+    },
+    {
+      "name": "zero-length",
+      "rule": "An extrusion shorter than 0.00001 mm draws nothing",
+      "move": {
+        "start": [
+          5,
+          5,
+          1
+        ],
+        "end": [
+          5,
+          5,
+          1
+        ],
+        "kind": 1,
+        "feature": 1,
+        "tool": 0,
+        "fan": 0,
+        "width": 0.4,
+        "height": 0.2,
+        "speed": 20.0
+      },
+      "bytes": {
+        "points": "0000a0400000a0400000803f0000a0400000a0400000803f",
+        "segment": "cdcccc3ecdcc4c3e0000a04101010000",
+        "info": "0x00000101"
+      },
+      "draws": "nothing"
+    },
+    {
+      "name": "tool-3-half-fan",
+      "rule": "Tool 3, fan 128 of 255, a vertical move",
+      "move": {
+        "start": [
+          0,
+          0,
+          1
+        ],
+        "end": [
+          0,
+          0,
+          1.5
+        ],
+        "kind": 1,
+        "feature": 5,
+        "tool": 3,
+        "fan": 128,
+        "width": 0.4,
+        "height": 0.3,
+        "speed": 12.5
+      },
+      "bytes": {
+        "points": "00000000000000000000803f00000000000000000000c03f",
+        "segment": "cdcccc3e9a99993e0000484101050380",
+        "info": "0x80030501"
+      },
+      "draws": "bead",
+      "bead": {
+        "width": 0.4,
+        "height": 0.3
+      },
+      "values": {
+        "speed": 12.5,
+        "fan": 0.501961,
+        "height": 0.3,
+        "width": 0.4,
+        "flow": 1.258573
+      }
+    },
+    {
+      "name": "tool-past-the-palette",
+      "rule": "Tool 200 with 4 tools in use takes the last tool's colour",
+      "move": {
+        "start": [
+          1,
+          2,
+          3
+        ],
+        "end": [
+          4,
+          5,
+          6
+        ],
+        "kind": 1,
+        "feature": 255,
+        "tool": 200,
+        "fan": 7,
+        "width": 0.42,
+        "height": 0.16,
+        "speed": 45.0
+      },
+      "bytes": {
+        "points": "0000803f0000004000004040000080400000a0400000c040",
+        "segment": "3d0ad73e0ad7233e0000344201ffc807",
+        "info": "0x07c8ff01"
+      },
+      "draws": "bead",
+      "bead": {
+        "width": 0.42,
+        "height": 0.16
+      },
+      "values": {
+        "speed": 45.0,
+        "fan": 0.027451,
+        "height": 0.16,
+        "width": 0.42,
+        "flow": 2.776779
+      }
+    },
+    {
+      "name": "thin-bead",
+      "rule": "Widths and heights under 0.05 mm draw 0.05 mm wide and tall",
+      "move": {
+        "start": [
+          0,
+          0,
+          0.1
+        ],
+        "end": [
+          1,
+          0,
+          0.1
+        ],
+        "kind": 1,
+        "feature": 4,
+        "tool": 0,
+        "fan": 0,
+        "width": 0.01,
+        "height": 0.0,
+        "speed": 5.0
+      },
+      "bytes": {
+        "points": "0000000000000000cdcccc3d0000803f00000000cdcccc3d",
+        "segment": "0ad7233c000000000000a04001040000",
+        "info": "0x00000401"
+      },
+      "draws": "bead",
+      "bead": {
+        "width": 0.05,
+        "height": 0.05
+      },
+      "values": {
+        "speed": 5.0,
+        "fan": 0.0,
+        "height": 0.0,
+        "width": 0.01,
+        "flow": 0.0
+      }
+    },
+    {
+      "name": "wider-than-tall",
+      "rule": "Flow: (w - h) h + pi/4 h^2, times the speed",
+      "move": {
+        "start": [
+          0,
+          0,
+          0.3
+        ],
+        "end": [
+          0,
+          10,
+          0.3
+        ],
+        "kind": 1,
+        "feature": 1,
+        "tool": 1,
+        "fan": 64,
+        "width": 1.2,
+        "height": 0.3,
+        "speed": 8.0
+      },
+      "bytes": {
+        "points": "00000000000000009a99993e00000000000020419a99993e",
+        "segment": "9a99993f9a99993e0000004101010140",
+        "info": "0x40010101"
+      },
+      "draws": "bead",
+      "bead": {
+        "width": 1.2,
+        "height": 0.3
+      },
+      "values": {
+        "speed": 8.0,
+        "fan": 0.25098,
+        "height": 0.3,
+        "width": 1.2,
+        "flow": 2.725487
+      }
+    }
+  ]
+}
