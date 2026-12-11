@@ -75,7 +75,7 @@ jobs:
           path: rust/build/ViewportKitFormatsFFI.xcframework
 
   fuzz:
-    name: Fuzz the readers
+    name: Fuzz the readers and the G-code layer's bounds
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -93,3 +93,5 @@ jobs:
             cp ../../spec/formats/fixtures/* "corpus/$target/"
             cargo +nightly fuzz run "$target" "corpus/$target" -- -max_total_time=240 -rss_limit_mb=2048
           done
+      - name: Two minutes for the G-code layer's bounds
+        run: cargo +nightly fuzz run gcode_bounds -- -max_total_time=120
