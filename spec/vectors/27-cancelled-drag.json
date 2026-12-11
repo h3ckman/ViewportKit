@@ -1,0 +1,111 @@
+{
+  "camera" : {
+    "distance" : 700,
+    "pitch" : 0.52359873,
+    "roll" : 0,
+    "target" : [
+      117.5,
+      117.5,
+      62.5
+    ],
+    "verticalFieldOfView" : 0.6981316,
+    "yaw" : 0
+  },
+  "events" : [
+    {
+      "location" : {
+        "x" : 410,
+        "y" : 351.60112380981445
+      },
+      "source" : "touch",
+      "start" : {
+        "x" : 400,
+        "y" : 351.60112380981445
+      },
+      "type" : "dragBegan"
+    },
+    {
+      "location" : {
+        "x" : 440,
+        "y" : 351.60112380981445
+      },
+      "source" : "touch",
+      "type" : "dragChanged"
+    },
+    {
+      "cancelled" : true,
+      "source" : "touch",
+      "type" : "dragEnded"
+    }
+  ],
+  "expect" : {
+    "atHome" : false,
+    "camera" : {
+      "distance" : 700,
+      "pitch" : 0.52359873,
+      "roll" : 0,
+      "target" : [
+        117.5,
+        117.5,
+        62.5
+      ],
+      "verticalFieldOfView" : 0.6981316,
+      "yaw" : 0
+    },
+    "content" : [
+      "begin object 1 standard",
+      "move",
+      "move",
+      "cancel"
+    ]
+  },
+  "name" : "27-cancelled-drag",
+  "rule" : "A cancelled drag puts content back",
+  "scene" : {
+    "bounds" : {
+      "max" : [
+        235,
+        235,
+        250
+      ],
+      "min" : [
+        0,
+        0,
+        0
+      ]
+    },
+    "boxes" : [
+      {
+        "id" : 1,
+        "max" : [
+          127.5,
+          127.5,
+          20
+        ],
+        "min" : [
+          107.5,
+          107.5,
+          0
+        ]
+      },
+      {
+        "id" : 2,
+        "max" : [
+          50,
+          170,
+          20
+        ],
+        "min" : [
+          30,
+          150,
+          0
+        ]
+      }
+    ],
+    "selected" : 1
+  },
+  "view" : {
+    "x" : 800,
+    "y" : 600
+  }
+}

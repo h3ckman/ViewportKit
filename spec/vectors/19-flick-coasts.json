@@ -1,0 +1,114 @@
+{
+  "camera" : {
+    "distance" : 700,
+    "pitch" : 0.52359873,
+    "roll" : 0,
+    "target" : [
+      117.5,
+      117.5,
+      62.5
+    ],
+    "verticalFieldOfView" : 0.6981316,
+    "yaw" : 0
+  },
+  "events" : [
+    {
+      "location" : {
+        "x" : 45,
+        "y" : 40
+      },
+      "source" : "touch",
+      "start" : {
+        "x" : 40,
+        "y" : 40
+      },
+      "type" : "dragBegan"
+    },
+    {
+      "location" : {
+        "x" : 60,
+        "y" : 40
+      },
+      "source" : "touch",
+      "type" : "dragChanged"
+    },
+    {
+      "source" : "touch",
+      "type" : "dragEnded",
+      "velocity" : {
+        "x" : 900,
+        "y" : -300
+      }
+    },
+    {
+      "type" : "coast"
+    }
+  ],
+  "expect" : {
+    "atHome" : false,
+    "camera" : {
+      "distance" : 700,
+      "pitch" : -0.5007419,
+      "roll" : 0,
+      "target" : [
+        117.5,
+        117.5,
+        62.5
+      ],
+      "verticalFieldOfView" : 0.6981316,
+      "yaw" : 3.1054423
+    },
+    "content" : [
+
+    ]
+  },
+  "name" : "19-flick-coasts",
+  "rule" : "A flick coasts to a stop",
+  "scene" : {
+    "bounds" : {
+      "max" : [
+        235,
+        235,
+        250
+      ],
+      "min" : [
+        0,
+        0,
+        0
+      ]
+    },
+    "boxes" : [
+      {
+        "id" : 1,
+        "max" : [
+          127.5,
+          127.5,
+          20
+        ],
+        "min" : [
+          107.5,
+          107.5,
+          0
+        ]
+      },
+      {
+        "id" : 2,
+        "max" : [
+          50,
+          170,
+          20
+        ],
+        "min" : [
+          30,
+          150,
+          0
+        ]
+      }
+    ],
+    "selected" : 1
+  },
+  "view" : {
+    "x" : 800,
+    "y" : 600
+  }
+}

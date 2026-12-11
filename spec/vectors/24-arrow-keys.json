@@ -1,0 +1,113 @@
+{
+  "camera" : {
+    "distance" : 700,
+    "pitch" : 0.52359873,
+    "roll" : 0,
+    "target" : [
+      117.5,
+      117.5,
+      62.5
+    ],
+    "verticalFieldOfView" : 0.6981316,
+    "yaw" : 0
+  },
+  "events" : [
+    {
+      "key" : "rightArrow",
+      "modifiers" : [
+
+      ],
+      "type" : "key"
+    },
+    {
+      "appHandles" : true,
+      "key" : "leftArrow",
+      "modifiers" : [
+
+      ],
+      "type" : "key"
+    },
+    {
+      "appHandles" : true,
+      "key" : "upArrow",
+      "modifiers" : [
+        "option"
+      ],
+      "type" : "key"
+    },
+    {
+      "key" : "downArrow",
+      "modifiers" : [
+        "shift"
+      ],
+      "type" : "key"
+    }
+  ],
+  "expect" : {
+    "atHome" : false,
+    "camera" : {
+      "distance" : 700,
+      "pitch" : 0.26179937,
+      "roll" : 0,
+      "target" : [
+        119.84456,
+        126.25,
+        96.3074
+      ],
+      "verticalFieldOfView" : 0.6981316,
+      "yaw" : -0.26179937
+    },
+    "content" : [
+
+    ]
+  },
+  "name" : "24-arrow-keys",
+  "rule" : "Arrows orbit 15° unless the app uses them; ⌥ arrows always orbit; ⇧ arrows pan",
+  "scene" : {
+    "bounds" : {
+      "max" : [
+        235,
+        235,
+        250
+      ],
+      "min" : [
+        0,
+        0,
+        0
+      ]
+    },
+    "boxes" : [
+      {
+        "id" : 1,
+        "max" : [
+          127.5,
+          127.5,
+          20
+        ],
+        "min" : [
+          107.5,
+          107.5,
+          0
+        ]
+      },
+      {
+        "id" : 2,
+        "max" : [
+          50,
+          170,
+          20
+        ],
+        "min" : [
+          30,
+          150,
+          0
+        ]
+      }
+    ],
+    "selected" : 1
+  },
+  "view" : {
+    "x" : 800,
+    "y" : 600
+  }
+}

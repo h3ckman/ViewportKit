@@ -1,0 +1,110 @@
+{
+  "camera" : {
+    "distance" : 700,
+    "pitch" : 0.52359873,
+    "roll" : 0,
+    "target" : [
+      117.5,
+      117.5,
+      62.5
+    ],
+    "verticalFieldOfView" : 0.6981316,
+    "yaw" : 0
+  },
+  "events" : [
+    {
+      "location" : {
+        "x" : 412.5,
+        "y" : 351.60112380981445
+      },
+      "modifiers" : [
+        "option"
+      ],
+      "source" : "primaryButton",
+      "start" : {
+        "x" : 400,
+        "y" : 351.60112380981445
+      },
+      "type" : "dragBegan"
+    },
+    {
+      "location" : {
+        "x" : 450,
+        "y" : 351.60112380981445
+      },
+      "source" : "primaryButton",
+      "type" : "dragChanged"
+    },
+    {
+      "source" : "primaryButton",
+      "type" : "dragEnded"
+    }
+  ],
+  "expect" : {
+    "atHome" : false,
+    "camera" : {
+      "distance" : 700,
+      "pitch" : 0.52359873,
+      "roll" : 0,
+      "target" : [
+        120.0882,
+        117.159256,
+        62.5
+      ],
+      "verticalFieldOfView" : 0.6981316,
+      "yaw" : -0.26179937
+    },
+    "content" : [
+
+    ]
+  },
+  "name" : "16-option-drag-orbits",
+  "rule" : "⌥ with the primary button orbits, even over the selection",
+  "scene" : {
+    "bounds" : {
+      "max" : [
+        235,
+        235,
+        250
+      ],
+      "min" : [
+        0,
+        0,
+        0
+      ]
+    },
+    "boxes" : [
+      {
+        "id" : 1,
+        "max" : [
+          127.5,
+          127.5,
+          20
+        ],
+        "min" : [
+          107.5,
+          107.5,
+          0
+        ]
+      },
+      {
+        "id" : 2,
+        "max" : [
+          50,
+          170,
+          20
+        ],
+        "min" : [
+          30,
+          150,
+          0
+        ]
+      }
+    ],
+    "selected" : 1
+  },
+  "view" : {
+    "x" : 800,
+    "y" : 600
+  }
+}

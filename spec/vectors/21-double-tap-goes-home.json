@@ -1,0 +1,90 @@
+{
+  "camera" : {
+    "distance" : 700,
+    "pitch" : 0.52359873,
+    "roll" : 0,
+    "target" : [
+      117.5,
+      117.5,
+      62.5
+    ],
+    "verticalFieldOfView" : 0.6981316,
+    "yaw" : 0
+  },
+  "events" : [
+    {
+      "location" : {
+        "x" : 40,
+        "y" : 40
+      },
+      "type" : "doubleTap"
+    }
+  ],
+  "expect" : {
+    "atHome" : true,
+    "camera" : {
+      "distance" : 668.76166,
+      "pitch" : 0.52359873,
+      "roll" : 0,
+      "target" : [
+        117.5,
+        117.5,
+        125
+      ],
+      "verticalFieldOfView" : 0.6981316,
+      "yaw" : 0
+    },
+    "content" : [
+
+    ]
+  },
+  "name" : "21-double-tap-goes-home",
+  "rule" : "A double tap on empty space goes home",
+  "scene" : {
+    "bounds" : {
+      "max" : [
+        235,
+        235,
+        250
+      ],
+      "min" : [
+        0,
+        0,
+        0
+      ]
+    },
+    "boxes" : [
+      {
+        "id" : 1,
+        "max" : [
+          127.5,
+          127.5,
+          20
+        ],
+        "min" : [
+          107.5,
+          107.5,
+          0
+        ]
+      },
+      {
+        "id" : 2,
+        "max" : [
+          50,
+          170,
+          20
+        ],
+        "min" : [
+          30,
+          150,
+          0
+        ]
+      }
+    ],
+    "selected" : 1
+  },
+  "view" : {
+    "x" : 800,
+    "y" : 600
+  }
+}
