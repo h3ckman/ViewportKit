@@ -1,0 +1,27 @@
+ply
+format ascii 1.0
+comment a cube
+element vertex 8
+property float x
+property float y
+property float z
+property uchar red
+property uchar green
+property uchar blue
+element face 6
+property list uchar int vertex_indices
+end_header
+0 0 0 255 128 0
+10 0 0 255 128 0
+10 10 0 255 128 0
+0 10 0 255 128 0
+0 0 10 255 128 0
+10 0 10 255 128 0
+10 10 10 255 128 0
+0 10 10 255 128 0
+4 0 3 2 1
+4 4 5 6 7
+4 0 1 5 4
+4 1 2 6 5
+4 2 3 7 6
+4 3 0 4 7

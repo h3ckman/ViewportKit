@@ -22,7 +22,7 @@ struct ViewportInputLayer: NSViewRepresentable {
 
 /// Mouse, trackpad, and keyboard events, in flipped coordinates (origin top-left) like UIKit's.
 final class ViewportInputView: NSView {
-    let model: ViewportModel
+    let model: ViewportState
     var onKeyPress: (@MainActor (ViewportInput.KeyPress) -> Bool)?
     private var input: ViewportInput { model.input }
     private var dragStart = CGPoint.zero
@@ -31,7 +31,7 @@ final class ViewportInputView: NSView {
     private var rotation: CGFloat = 0
     private var pinching = false
 
-    init(model: ViewportModel) {
+    init(model: ViewportState) {
         self.model = model
         super.init(frame: .zero)
     }

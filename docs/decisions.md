@@ -8,6 +8,7 @@
 | VK-4 | Our own camera and input layer on UIKit recognizers, UIKey commands and AppKit events, with SwiftUI overlays; RealityKit's camera controls and entity-targeted gestures and SwiftUI's gestures can't keep the rules (evaluation below) | 2026-12-11 |
 | VK-5 | The spec's test vectors are produced by the Swift reference and checked by analytic tests; they are the contract for other implementations | 2026-12-11 |
 | VK-6 | One `ViewportKit` product: camera, input rules and protocols build on Linux; views, overlays and the string catalog compile only where SwiftUI exists | 2026-12-11 |
+| VK-7 | Our own readers for STL, OBJ, PLY, 3MF and glTF/GLB (portable, tested on Linux, units and axes explicit, with a ZIP and DEFLATE reader for 3MF); Model I/O only for USD, which it alone reads well | 2026-12-11 |
 
 ## VK-4 · Apple's pieces, rule by rule (2026-12-11)
 Evaluated against the iOS 17 / macOS 14 floor (SlicerKit's G-code preview uses ViewportKit and stays on iOS 17).
@@ -22,4 +23,11 @@ Evaluated against the iOS 17 / macOS 14 floor (SlicerKit's G-code preview uses V
 - **Also used:** Reduce Motion (no coasting or animated transitions), SwiftUI transactions (`withAnimation { camera = nil }`), `@ScaledMetric` for overlay sizes (large text), accessibility actions for every camera command.
 - **Out:** `ARView.installGestures` (ARView only, Y-up, plane translation), SceneKit's camera controller (deprecated).
 - **Later:** with an iOS 18 floor, `UIGestureRecognizerRepresentable` could attach the same recognisers to SwiftUI views directly instead of through an overlay view. Model I/O, Quick Look and AR Quick Look are evaluated with the formats and the RealityKit renderer (plan steps 4 and 5).
+
+## VK-7 · Format readers (2026-12-11)
+- **Model I/O** reads OBJ, PLY, STL and USD on Apple platforms, but it isn't on Linux (where the readers' tests run and an Android port would follow the same rules), it guesses units, it turns OBJ and STL Y-up, and it doesn't read 3MF or glTF. So ViewportKit reads STL, OBJ (with MTL colours), PLY, 3MF and glTF/GLB itself, from the formats' specifications, with explicit units and axes: printing formats are millimetres and Z up unless the file says otherwise (3MF's `unit`), glTF is metres and Y up, and `ViewportReadOptions` overrides both.
+- **USD** goes through Model I/O (`MDLAsset`), which reads `.usda`, `.usdc` and `.usdz`; the up axis comes from the stage and the unit from `metersPerUnit` when a text stage states it (else metres, as Apple's tools write). Not available on Linux.
+- **3MF** packages are ZIPs: a small ZIP and DEFLATE (RFC 1951) reader keeps them portable, since Linux has no Compression framework. The Production extension's `p:path` components are followed into other model parts.
+- **Hardening:** binary STL whose header starts with "solid", truncated files (the triangles that are there), NaN vertices dropped, index bounds checked, a triangle budget (`maximumTriangleCount`, 20 million by default) before memory is spent.
+- forge-ios's AGPL `MeshImport` was not copied; these readers are written fresh under MPL-2.0.
 

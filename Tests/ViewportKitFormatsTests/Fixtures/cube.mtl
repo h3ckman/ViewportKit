@@ -1,0 +1,5 @@
+newmtl red
+Kd 1 0 0
+newmtl half
+Kd 0.5 0.5 0.5
+d 0.5

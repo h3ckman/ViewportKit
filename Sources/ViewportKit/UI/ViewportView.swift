@@ -32,7 +32,7 @@ public struct ViewportView<Content: View, Overlay: View>: View {
     private let content: (ViewportProxy) -> Content
     private let overlay: (ViewportProxy) -> Overlay
 
-    @State private var model = ViewportModel()
+    @State private var model = ViewportState()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.viewportObscuredInsets) private var obscured
     @Environment(\.viewportOptions) private var options
@@ -117,7 +117,7 @@ extension ViewportView where Overlay == EmptyView {
 /// the camera moves; views that only call commands aren't redrawn.
 @MainActor
 public struct ViewportProxy {
-    fileprivate let model: ViewportModel
+    fileprivate let model: ViewportState
 
     /// The camera on screen now, animation and coasting frames included.
     public var camera: ViewportCamera { model.displayedCamera }
@@ -162,7 +162,7 @@ extension ViewportInput {
 /// The input and what overlays observe of it.
 @MainActor
 @Observable
-final class ViewportModel {
+final class ViewportState {
     @ObservationIgnored let input = ViewportInput()
     @ObservationIgnored var contentID: ObjectIdentifier?
     var displayedCamera: ViewportCamera
@@ -184,7 +184,7 @@ private struct OverlayHost<Overlay: View>: View {
 /// The gesture layer's settings, applied on every SwiftUI update.
 @MainActor
 struct ViewportInputLayerState {
-    let model: ViewportModel
+    let model: ViewportState
     let camera: Binding<ViewportCamera?>
     let renderer: any ViewportRenderer
     let attachContent: @MainActor (ViewportInput) -> Void
