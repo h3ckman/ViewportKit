@@ -4,7 +4,7 @@
 # later, Android (forge D-53). Dependencies stay permissive (NOTICE.md).
 [workspace]
 resolver = "3"
-members = ["crates/viewportkit-formats", "crates/viewportkit-formats-ffi"]
+members = ["crates/viewportkit-formats", "crates/viewportkit-formats-ffi", "crates/viewportkit-render"]
 
 [workspace.package]
 version = "0.1.0"
@@ -22,6 +22,15 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 base64 = "0.22"
 uniffi = "0.29"
+# The renderer (viewportkit-render). wgpu is pinned like SlicerKit's G-code renderer: 26.0.1 is
+# the last release that builds on Rust 1.85.1.
+wgpu = { version = "=26.0.1", default-features = false, features = ["std", "wgsl"] }
+glam = { version = "0.30", features = ["bytemuck"] }
+bytemuck = { version = "1.20", features = ["derive"] }
+pollster = "0.4"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
 
 [workspace.lints.clippy]
 needless_range_loop = "allow"

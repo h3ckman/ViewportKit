@@ -10,6 +10,7 @@
 		5C0000000000000000000101 /* ViewportKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5C0000000000000000000201 /* ViewportKit */; };
 		5C0000000000000000000102 /* ViewportKitFormats in Frameworks */ = {isa = PBXBuildFile; productRef = 5C0000000000000000000202 /* ViewportKitFormats */; };
 		5C0000000000000000000103 /* ViewportKitRealityKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5C0000000000000000000203 /* ViewportKitRealityKit */; };
+		5C0000000000000000000104 /* ViewportKitWGPU in Frameworks */ = {isa = PBXBuildFile; productRef = 5C0000000000000000000204 /* ViewportKitWGPU */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -30,6 +31,7 @@
 				5C0000000000000000000101 /* ViewportKit in Frameworks */,
 				5C0000000000000000000102 /* ViewportKitFormats in Frameworks */,
 				5C0000000000000000000103 /* ViewportKitRealityKit in Frameworks */,
+				5C0000000000000000000104 /* ViewportKitWGPU in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -85,6 +87,7 @@
 				5C0000000000000000000201 /* ViewportKit */,
 				5C0000000000000000000202 /* ViewportKitFormats */,
 				5C0000000000000000000203 /* ViewportKitRealityKit */,
+				5C0000000000000000000204 /* ViewportKitWGPU */,
 			);
 			productName = ViewingModels;
 			productReference = 5C0000000000000000000301 /* ViewingModels.app */;
@@ -279,6 +282,10 @@
 		5C0000000000000000000203 /* ViewportKitRealityKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = ViewportKitRealityKit;
+		};
+		5C0000000000000000000204 /* ViewportKitWGPU */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ViewportKitWGPU;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
