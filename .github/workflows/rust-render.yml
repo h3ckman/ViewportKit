@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: MPL-2.0
 # The wgpu renderer (rust/crates/viewportkit-render, forge D-56): on Linux, the generated C
 # header is current, and scenes are drawn on lavapipe (Mesa's CPU Vulkan) and compared with
-# snapshots; on macOS, the XCFramework for iOS and the iOS Simulator, and the sample app built
-# against it. Format, lint and the GPU-free tests run with the readers' in rust-formats.yml.
+# snapshots; on macOS, the G-code layer on Metal and its preview benchmark, the XCFramework for
+# iOS and the iOS Simulator, and the sample app built against it; the G-code layer's bounds are
+# fuzzed for two minutes. Format, lint and the GPU-free tests run with the readers' in rust-formats.yml.
 name: Rust renderer
 
 on:
@@ -60,6 +61,19 @@ jobs:
           path: rust/target/snapshots
           if-no-files-found: ignore
 
+  gcode-fuzz:
+    name: Fuzz the G-code layer's bounds (two minutes)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: rust/fuzz
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install nightly --profile minimal
+      - run: cargo +nightly install cargo-fuzz --locked --version 0.13.2
+      - run: cargo +nightly fuzz run gcode_bounds -- -max_total_time=120
+
   apple:
     name: XCFramework and the sample (macOS)
     runs-on: macos-26
@@ -68,6 +82,22 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Rust toolchain and Apple targets
         run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target aarch64-apple-ios,aarch64-apple-ios-sim
+      - name: The G-code layer on Metal, and its preview benchmark (1.28 M moves)
+        working-directory: rust
+        env:
+          VKR_REQUIRE_GPU: "1"
+          VKR_GCODE_BENCHMARK: "1280000"
+          VKR_BENCHMARK_RESULTS: ${{ runner.temp }}/benchmarks
+        run: |
+          cargo test -p viewportkit-render --locked --test gcode_render -- --nocapture
+          cargo test -p viewportkit-render --locked --release --test gcode_benchmark -- --nocapture | tee "$RUNNER_TEMP/gcode-benchmark.log"
+          grep '^BENCHMARK' "$RUNNER_TEMP/gcode-benchmark.log" >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Keep the G-code benchmark
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gcode-benchmark
+          path: ${{ runner.temp }}/benchmarks
+          if-no-files-found: error
       - run: scripts/build-render.sh --slice ios --slice ios-simulator
       - name: Build the sample with the renderer
         run: |

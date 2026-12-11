@@ -126,3 +126,7 @@ The readers' library (`viewportkit-formats-ffi`, shipped in `ViewportKitFormatsF
 | wgpu-types v26.0.0 | MIT OR Apache-2.0 |
 | zerocopy v0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT |
 | zerocopy-derive v0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT |
+
+### The G-code layer
+
+The G-code layer (`viewportkit-render`'s `layers::gcode`) adds no crates. It came from SlicerKit's `gpu/sk-gcode-render` (MPL-2.0, written from scratch). Its shaders port GCodeKitUI's own Metal shaders to WGSL. It contains no code from OrcaSlicer, PrusaSlicer, Bambu Studio or any other slicer. Tests only: `serde_json` (MIT OR Apache-2.0) reads the spec's vectors. Fuzzing only: `libfuzzer-sys` (MIT OR Apache-2.0, with LLVM's libFuzzer under Apache-2.0 WITH LLVM-exception).

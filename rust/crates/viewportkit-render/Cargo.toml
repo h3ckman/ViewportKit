@@ -28,6 +28,7 @@ wgpu = { workspace = true, features = ["vulkan"] }
 [dev-dependencies]
 naga.workspace = true
 png.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

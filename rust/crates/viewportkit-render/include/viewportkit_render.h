@@ -10,6 +10,30 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/*
+ The most moves any scene may hold, whatever the device allows: the shader reads float
+ `3 * (m + 1) + 2` of the points, which must not wrap in `u32`.
+ */
+#define MAX_MOVES ((((uint64_t)UINT32_MAX - 2) / 3) - 1)
+
+#define FEATURE 0
+
+#define SPEED 1
+
+#define FAN 2
+
+#define HEIGHT 3
+
+#define WIDTH 4
+
+#define FLOW 5
+
+#define TOOL 6
+
+#define TRAVEL 0
+
+#define EXTRUSION 1
+
 #define VKR_OK 0
 
 /*
@@ -45,6 +69,31 @@
 #define VKR_HANDLE_RING 1
 
 #define VKR_HANDLE_SPHERE 2
+
+/*
+ `VKRGCodeState.coloring`: by line type, speed, fan, layer height, line width, volumetric
+ flow, tool.
+ */
+#define VKR_GCODE_COLORING_FEATURE 0
+
+#define VKR_GCODE_COLORING_SPEED 1
+
+#define VKR_GCODE_COLORING_FAN 2
+
+#define VKR_GCODE_COLORING_HEIGHT 3
+
+#define VKR_GCODE_COLORING_WIDTH 4
+
+#define VKR_GCODE_COLORING_FLOW 5
+
+#define VKR_GCODE_COLORING_TOOL 6
+
+/*
+ Move kinds in `VKRGCodeSegment.info` bits 0-7; every other kind draws nothing.
+ */
+#define VKR_GCODE_KIND_TRAVEL 0
+
+#define VKR_GCODE_KIND_EXTRUSION 1
 
 /*
  The device, the queue and the frame bind group layout every layer's pipelines start from.
@@ -109,6 +158,85 @@ typedef struct {
   uint32_t object;
   float point[3];
 } VKRPick;
+
+/*
+ One move's 16 bytes beside its 12-byte end point (`VKRGCodeSegment`).
+ */
+typedef struct {
+  float width;
+  float height;
+  /*
+   Millimetres per second.
+   */
+  float speed;
+  /*
+   Kind (bits 0–7), line type (8–15), tool (16–23), fan 0–255 (24–31).
+   */
+  uint32_t info;
+} VKRGCodeSegment;
+
+/*
+ Which moves show, and how (`VKRGCodeState`). The camera comes from the frame.
+ */
+typedef struct {
+  /*
+   The tool marker's tip (xyz) and height in millimetres (w); w ≤ 0 hides it.
+   */
+  float marker[4];
+  /*
+   Moves `first_move ..< first_move + move_count` are drawn.
+   */
+  uint32_t first_move;
+  uint32_t move_count;
+  /*
+   [`coloring`].
+   */
+  uint32_t coloring;
+  /*
+   Tools in use (1–16), for the tool colouring.
+   */
+  uint32_t tool_count;
+  /*
+   The value range the gradient spans, for the numeric colourings.
+   */
+  float range_min;
+  float range_max;
+  /*
+   Nonzero draws travel moves as lines.
+   */
+  uint32_t show_travel;
+  uint32_t reserved;
+} VKRGCodeState;
+
+/*
+ Colours in linear sRGB and which line types show; the shader's uniform block byte for
+ byte (`VKRGCodePalette`), so it's uploaded as is.
+ */
+typedef struct {
+  /*
+   By line type.
+   */
+  float features[256][4];
+  /*
+   Five stops for the numeric colourings.
+   */
+  float gradient[5][4];
+  float tools[16][4];
+  float travel[4];
+  float marker[4];
+  /*
+   The bed grid, already blended over the background.
+   */
+  float bed[4];
+  /*
+   What the host clears to (`VKRFrame::background`); the layer itself doesn't read it.
+   */
+  float background[4];
+  /*
+   Nonzero where the line type shows.
+   */
+  uint8_t visible[256];
+} VKRGCodePalette;
 
 #ifdef __cplusplus
 extern "C" {
@@ -335,6 +463,61 @@ void vkr_target_destroy(VKRTarget *target);
  `frame` is null or valid.
  */
 void vkr_frame_init(VKRFrame *frame);
+
+/*
+ The most moves one G-code layer can hold on this device.
+
+ # Safety
+ `context` is valid or null (0).
+ */
+uint64_t vkr_gcode_max_moves(const VKRContext *context);
+
+/*
+ Adds a G-code layer and returns its id in `out_layer`. `points` holds `move_count + 1`
+ packed points (x, y, z floats): move m runs from point m to m + 1. `grid` holds
+ `grid_vertex_count` packed points forming a line list for a bed grid, or is null. Both are
+ read in place and copied once, into GPU memory. The layer draws nothing until
+ `vkr_gcode_layer_set` gives it a range.
+
+ # Safety
+ The arrays hold what the counts say; `out_layer` is valid.
+ */
+int32_t vkr_scene_add_gcode_layer(const VKRContext *context,
+                                  VKRScene *scene,
+                                  const float *points,
+                                  const VKRGCodeSegment *segments,
+                                  size_t move_count,
+                                  const float *grid,
+                                  size_t grid_vertex_count,
+                                  uint32_t *out_layer);
+
+/*
+ Which moves of a G-code layer show, and how. A range past the last move is refused
+ (`VKR_ERR_INVALID_ARGUMENT`) and leaves the layer as it was.
+
+ # Safety
+ Every pointer is valid.
+ */
+int32_t vkr_gcode_layer_set(VKRScene *scene,
+                            uint32_t layer,
+                            const VKRGCodeState *state,
+                            const VKRGCodePalette *palette);
+
+/*
+ Default colours (white beads, blue travel), every line type visible.
+
+ # Safety
+ `palette` is valid or null.
+ */
+void vkr_gcode_palette_init(VKRGCodePalette *palette);
+
+/*
+ No moves shown, coloured by line type, one tool, no marker, no travel.
+
+ # Safety
+ `state` is valid or null.
+ */
+void vkr_gcode_state_init(VKRGCodeState *state);
 
 #ifdef __cplusplus
 }  // extern "C"

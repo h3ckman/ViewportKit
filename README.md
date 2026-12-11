@@ -14,7 +14,7 @@ Apple's frameworks draw 3D well, but there's no maintained, open viewport for *w
 | `ViewportKitFormats` | Readers for STL, OBJ (with MTL colours), PLY, 3MF (with the Production extension), glTF/GLB and USD into a plain mesh, in millimetres with Z up | The Rust readers in `rust/` (an XCFramework, shared with Android); Model I/O for USD |
 | `ViewportKitRealityKit` | A RealityKit renderer for meshes (`ModelScene`, `ModelSceneView`) with selection, move, rotate and scale handles, snapping and undo; `ModelViewer(url:)` | ViewportKit, ViewportKitFormats, RealityKit (iOS 18, macOS 15) |
 
-Other renderers plug in through `ViewportRenderer`: for example SlicerKit's Metal G-code preview ([h3ckman/SlicerKit](https://github.com/h3ckman/SlicerKit)).
+Other renderers plug in through `ViewportRenderer`. The wgpu renderer in `rust/` (forge D-56) also draws G-code, from the move buffer in [`docs/spec.md`](docs/spec.md), as SlicerKit's G-code preview does with it ([h3ckman/SlicerKit](https://github.com/h3ckman/SlicerKit)).
 
 ## Sample
 [`Examples/ViewingModels`](Examples/ViewingModels): open a model, navigate it, arrange it on a plate, and share a snapshot or a USDZ.

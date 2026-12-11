@@ -30,3 +30,43 @@ fn layer_shaders_validate() {
     );
     validate("bed", &[FRAME, include_str!("../shaders/bed.wgsl")]);
 }
+
+#[test]
+fn the_gcode_shader_validates_with_the_sizes_the_layer_uploads() {
+    let gcode = include_str!("../shaders/gcode.wgsl");
+    assert_eq!(gcode, viewportkit_render::layers::gcode::GCODE_WGSL);
+    validate("gcode", &[FRAME, gcode]);
+    let source = [FRAME, gcode].join("\n");
+    let module = naga::front::wgsl::parse_str(&source).expect("parsed above");
+    let mut names: Vec<_> = module
+        .entry_points
+        .iter()
+        .map(|e| e.name.as_str())
+        .collect();
+    names.sort_unstable();
+    assert_eq!(
+        names,
+        [
+            "bead_vertex",
+            "grid_vertex",
+            "line_fragment",
+            "marker_vertex",
+            "shaded_fragment",
+            "travel_vertex"
+        ]
+    );
+    let size = |name: &str| {
+        module
+            .types
+            .iter()
+            .find(|(_, t)| t.name.as_deref() == Some(name))
+            .expect(name)
+            .1
+            .inner
+            .size(module.to_ctx())
+    };
+    assert_eq!(
+        (size("GCode"), size("Palette"), size("Segment")),
+        (64, 4752, 16)
+    );
+}

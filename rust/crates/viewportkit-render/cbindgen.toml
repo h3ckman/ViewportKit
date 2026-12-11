@@ -18,7 +18,7 @@ usize_is_size_t = true
 parse_deps = false
 
 [export]
-include = ["VkrHandle", "FrameInput", "Pick"]
+include = ["VkrHandle", "FrameInput", "Pick", "Segment", "Palette", "GCodeState"]
 # `crate::flags` repeats the VKR_FLAG_* values for Rust callers.
 exclude = ["SELECTED", "HOVERED", "HIDDEN"]
 
@@ -29,6 +29,9 @@ exclude = ["SELECTED", "HOVERED", "HIDDEN"]
 "FrameInput" = "VKRFrame"
 "Pick" = "VKRPick"
 "VkrHandle" = "VKRHandle"
+"Segment" = "VKRGCodeSegment"
+"Palette" = "VKRGCodePalette"
+"GCodeState" = "VKRGCodeState"
 
 [defines]
 "target_vendor = apple" = "__APPLE__"
