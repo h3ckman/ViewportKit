@@ -11,6 +11,7 @@ Read first: `docs/README.md` → `docs/plans/first-version.md` → `docs/decisio
 - **Track the work in GitHub (forge D-37, forge `docs/guides/github.md`):** an issue per chunk of work, opened with `~/Development/forge/tools/github/track.py` before starting; commits reference it; it closes with an outcome comment. Push branches as `feat/…`, `fix/…`, `docs/…`, `chore/…` (Conventional Commits types) and merge with the PR title as the subject, never the branch name.
 - **Comments in code say how it is and why, or nothing.** No history or plans in code.
 - **Docs layout (forge D-46):** kept-current docs at the top of `docs/`, plans in `docs/plans/` with a status line, a log per month in `docs/log/`; end every session with a docs pass.
+- **Releases (Alex, 2026-12-11):** ViewportKit releases and their binaries are routine library releases: publish them without asking once their tests pass. Ask Alex before anything that ships an app to the public (App Store, TestFlight, Google Play, announcements).
 - **Test-first** for camera maths and gesture rules: they're pure logic and run on Linux in CI.
 - **Apple first:** use the platform's own gestures, materials and accessibility; write our own only where they can't keep the rules (Z-up, fitted home view, Pencil plus fingers, identical behaviour across renderers), and record why in `docs/decisions.md`.
 - **Same rules on Android later:** the gesture rules and camera numbers are a spec with test vectors (`docs/spec.md` once written), so a Kotlin implementation can match them exactly.
