@@ -1,0 +1,4 @@
+{
+  "about": "The published ViewportKitFormatsFFI.xcframework that Package.swift uses when there is no local build (rust/build). Null until the first release, which Alex approves; until then the Swift readers are the fallback.",
+  "binary": null
+}

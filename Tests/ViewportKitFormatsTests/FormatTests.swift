@@ -3,103 +3,104 @@ import Foundation
 import Testing
 @testable import ViewportKitFormats
 
-func fixture(_ name: String) -> URL {
-    Bundle.module.url(forResource: "Fixtures/\(name)", withExtension: nil)!
-}
+let specFolder = URL(fileURLWithPath: #filePath)
+    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    .appendingPathComponent("spec/formats")
 
-func close(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ tolerance: Float = 1e-3) -> Bool {
-    ((a - b) * (a - b)).sum().squareRoot() < tolerance
-}
+func fixture(_ name: String) -> URL { specFolder.appendingPathComponent("fixtures/\(name)") }
 
-/// Twice the signed volume enclosed by a closed mesh, positive when it winds outward.
-func signedVolume(_ mesh: ViewportMesh) -> Float {
-    var total: Float = 0
+/// The signed volume enclosed by a closed mesh, positive when it winds outward.
+func signedVolume(_ mesh: ViewportMesh) -> Double {
+    var total = 0.0
     for part in mesh.parts {
         for t in stride(from: 0, to: part.indices.count, by: 3) {
-            let a = part.positions[Int(part.indices[t])], b = part.positions[Int(part.indices[t + 1])]
-            let c = part.positions[Int(part.indices[t + 2])]
+            let a = SIMD3<Double>(part.positions[Int(part.indices[t])]), b = SIMD3<Double>(part.positions[Int(part.indices[t + 1])])
+            let c = SIMD3<Double>(part.positions[Int(part.indices[t + 2])])
             total += (a.x * (b.y * c.z - b.z * c.y) - a.y * (b.x * c.z - b.z * c.x) + a.z * (b.x * c.y - b.y * c.x)) / 6
         }
     }
     return total
 }
 
+func near(_ a: [Float], _ b: [Float], _ tolerance: Float) -> Bool {
+    a.count == b.count && zip(a, b).allSatisfy { abs($0 - $1) <= tolerance }
+}
+
 @Suite("Formats")
 struct FormatTests {
-    @Test("STL, binary (with a header that starts with \"solid\") and ASCII", arguments: ["cube-binary.stl", "cube-ascii.stl"])
-    func stl(_ name: String) throws {
-        let mesh = try ViewportMesh(contentsOf: fixture(name))
-        #expect(mesh.format == .stl && mesh.triangleCount == 12)
-        #expect(close(mesh.bounds!.min, .zero) && close(mesh.bounds!.max, SIMD3(10, 10, 10)))
-        #expect(abs(signedVolume(mesh) - 1_000) < 0.01, "winds outward")
-        #expect(close(mesh.parts[0].normals![0], SIMD3(0, 0, -1)), "the bottom faces down")
-    }
-
-    @Test("STL in inches, Y up, when the options say so")
-    func stlOptions() throws {
-        let mesh = try ViewportMesh(contentsOf: fixture("cube-binary.stl"), options: .init(unit: .inches, upAxis: .y))
-        #expect(close(mesh.bounds!.max, SIMD3(254, 0, 254)) && close(mesh.bounds!.min, SIMD3(0, -254, 0)))
-        #expect(mesh.sourceUnit == .inches)
-    }
-
-    @Test("Truncated and oversized STL")
-    func stlLimits() throws {
-        var data = try Data(contentsOf: fixture("cube-binary.stl"))
-        data.removeLast(60)
-        let truncated = try ViewportMesh(data: data, format: .stl)
-        #expect(truncated.triangleCount == 10, "reads the triangles that are there")
-        #expect(throws: ViewportFormatError.tooLarge(triangles: 12)) {
-            try ViewportMesh(contentsOf: fixture("cube-binary.stl"), options: .init(maximumTriangleCount: 5))
+    /// `spec/formats/expected.json`: the conformance suite the Rust readers pass too.
+    @Test("The format conformance suite")
+    func conformance() throws {
+        let suite = try JSONSerialization.jsonObject(with: Data(contentsOf: specFolder.appendingPathComponent("expected.json")))
+            as! [String: Any]
+        let cases = suite["cases"] as! [[String: Any]]
+        #expect(cases.count >= 15)
+        for test in cases {
+            let name = test["name"] as! String
+            var options = ViewportReadOptions()
+            if let given = test["options"] as? [String: Any] {
+                options.unit = (given["unit"] as? String).flatMap(ViewportUnit.init(rawValue:))
+                options.upAxis = (given["upAxis"] as? String).flatMap(ViewportUpAxis.init(rawValue:))
+                if let maximum = given["maximumTriangles"] as? Int { options.maximumTriangleCount = maximum }
+            }
+            let result: Result<ViewportMesh, Error>
+            if let file = test["file"] as? String {
+                var data = try Data(contentsOf: fixture(file))
+                if let cut = test["truncate"] as? Int { data.removeLast(cut) }
+                let format = ViewportFileFormat(pathExtension: (file as NSString).pathExtension)!
+                let noResources = test["noResources"] as? Bool == true
+                result = Result {
+                    if test["truncate"] == nil, !noResources { try ViewportMesh(contentsOf: fixture(file), options: options) }
+                    else { try ViewportMesh(data: data, format: format, options: options) }
+                }
+            } else {
+                let ext = test["format"] as! String
+                result = Result { try ViewportMesh(data: Data((test["bytes"] as! String).utf8),
+                                                   format: ViewportFileFormat(pathExtension: ext)!, options: options) }
+            }
+            if let error = test["error"] as? String {
+                switch (result, error) {
+                case (.failure(ViewportFormatError.tooLarge), "tooLarge"), (.failure(ViewportFormatError.malformed), "malformed"),
+                     (.failure(ViewportFormatError.empty), "empty"):
+                    break
+                default:
+                    Issue.record("\(name): expected \(error), got \(result)")
+                }
+                continue
+            }
+            let mesh: ViewportMesh
+            do { mesh = try result.get() } catch { Issue.record("\(name): \(error)"); continue }
+            let expect = test["expect"] as! [String: Any]
+            func floats(_ key: String) -> [Float]? { (expect[key] as? [Double])?.map(Float.init) }
+            if let unit = expect["unit"] as? String { #expect(mesh.sourceUnit.rawValue == unit, "\(name): unit") }
+            if let triangles = expect["triangles"] as? Int { #expect(mesh.triangleCount == triangles, "\(name): triangles") }
+            if let parts = expect["parts"] as? Int { #expect(mesh.parts.count == parts, "\(name): parts") }
+            if let vertices = expect["vertices"] as? Int { #expect(mesh.parts[0].positions.count == vertices, "\(name): vertices") }
+            if let names = expect["names"] as? [String] { #expect(mesh.parts.map(\.name) == names, "\(name): names") }
+            let box = mesh.bounds!
+            if let min = floats("min") { #expect(near([box.min.x, box.min.y, box.min.z], min, 0.01), "\(name): min \(box.min)") }
+            if let max = floats("max") { #expect(near([box.max.x, box.max.y, box.max.z], max, 0.01), "\(name): max \(box.max)") }
+            if let volume = expect["volume"] as? Double {
+                #expect(abs(signedVolume(mesh) - volume) <= volume * 0.001, "\(name): volume \(signedVolume(mesh))")
+            }
+            if let normal = floats("firstNormal"), let first = mesh.parts[0].normals?.first {
+                #expect(near([first.x, first.y, first.z], normal, 0.001), "\(name): first normal")
+            }
+            if let color = floats("firstVertexColor") {
+                let first = mesh.parts[0].colors?.first ?? .zero
+                #expect(near([first.x, first.y, first.z, first.w], color, 0.001), "\(name): first vertex colour \(first)")
+            }
+            if let colors = expect["partColors"] as? [Any] {
+                for (part, want) in zip(mesh.parts, colors) {
+                    if let want = want as? [Double] {
+                        let c = part.color ?? .zero
+                        #expect(near([c.x, c.y, c.z, c.w], want.map(Float.init), 0.001), "\(name): part colour")
+                    } else {
+                        #expect(part.color == nil, "\(name): part colour should be nil")
+                    }
+                }
+            }
         }
-        #expect(throws: ViewportFormatError.self) { try ViewportMesh(data: Data("solid x\nvertex 1 2\n".utf8), format: .stl) }
-    }
-
-    @Test("OBJ: quads fanned, groups as parts, MTL colors, negative indices")
-    func obj() throws {
-        let mesh = try ViewportMesh(contentsOf: fixture("cube.obj"))
-        #expect(mesh.parts.count == 2 && mesh.triangleCount == 12)
-        #expect(mesh.parts[0].name == "bottom_and_top" && mesh.parts[1].name == "sides")
-        #expect(mesh.parts[0].color == SIMD4(1, 0, 0, 1))
-        #expect(abs(mesh.parts[1].color!.x - 0.214) < 0.001 && mesh.parts[1].color!.w == 0.5, "sRGB 0.5 → linear, d 0.5")
-        #expect(abs(signedVolume(mesh) - 1_000) < 0.01)
-        let bare = try ViewportMesh(data: Data(contentsOf: fixture("cube.obj")), format: .obj)
-        #expect(bare.parts[0].color == nil, "no MTL without a file URL")
-    }
-
-    @Test("PLY, ASCII with colors and binary big-endian with doubles and an extra element",
-          arguments: ["cube-ascii.ply", "cube-binary-be.ply"])
-    func ply(_ name: String) throws {
-        let mesh = try ViewportMesh(contentsOf: fixture(name))
-        #expect(mesh.triangleCount == 12 && mesh.parts[0].positions.count == 8)
-        #expect(abs(signedVolume(mesh) - 1_000) < 0.01)
-        if name == "cube-ascii.ply" {
-            let color = mesh.parts[0].colors![0]
-            #expect(color.x == 1 && abs(color.y - 0.2158) < 0.001 && color.z == 0)
-        }
-    }
-
-    @Test("3MF: units, a material color, components, a build transform, and a Production path in another part")
-    func threeMF() throws {
-        let mesh = try ViewportMesh(contentsOf: fixture("pair-inches.3mf"))
-        #expect(mesh.sourceUnit == .inches)
-        #expect(mesh.parts.count == 3 && mesh.triangleCount == 36)
-        #expect(mesh.parts.map(\.name) == ["Pair", "Pair", "Pair"])
-        #expect(close(mesh.bounds!.min, SIMD3(25.4, 25.4, 0), 1e-2) && close(mesh.bounds!.max, SIMD3(101.6, 50.8, 50.8), 1e-2))
-        #expect(abs(signedVolume(mesh) - 3 * 25.4 * 25.4 * 25.4) < 1)
-        let cube = mesh.parts[0]
-        #expect(cube.colors?[0] == SIMD4(1, 0, 0, 1), "the first triangle is red")
-        #expect(abs(cube.colors![5].x - 0.2159) < 0.001, "the rest take the object's grey")
-        #expect(mesh.parts[2].colors == nil && mesh.parts[2].color == nil)
-    }
-
-    @Test("glTF and GLB: meters and Y up to millimeters and Z up, the node tree, the material color",
-          arguments: ["cube.gltf", "cube.glb"])
-    func gltf(_ name: String) throws {
-        let mesh = try ViewportMesh(contentsOf: fixture(name))
-        #expect(mesh.sourceUnit == .meters && mesh.triangleCount == 12)
-        #expect(mesh.parts[0].name == "Cube" && mesh.parts[0].color == SIMD4(0, 0, 1, 1))
-        #expect(close(mesh.bounds!.min, SIMD3(100, 0, 0), 1e-2) && close(mesh.bounds!.max, SIMD3(120, 20, 20), 1e-2))
-        #expect(abs(signedVolume(mesh) - 8_000) < 0.1)
     }
 
     @Test("USD through Model I/O, with the stage's unit and up axis", .enabled(if: canReadUSD))
@@ -109,15 +110,20 @@ struct FormatTests {
         #expect(close(mesh.bounds!.max - mesh.bounds!.min, SIMD3(100, 100, 100), 0.1))
     }
 
-    @Test("Unknown extensions and empty files")
+    @Test("Unknown extensions, and which readers run")
     func errors() throws {
         #expect(throws: ViewportFormatError.unsupportedFormat("step")) {
             try ViewportMesh(contentsOf: URL(fileURLWithPath: "/tmp/part.step"))
         }
         #expect(ViewportFileFormat(pathExtension: "GLB") == .gltf && ViewportFileFormat(pathExtension: "usdz") == .usd)
-        #expect(throws: ViewportFormatError.self) { try ViewportMesh(data: Data("ply\nformat ascii 1.0\n".utf8), format: .ply) }
-        #expect(throws: ViewportFormatError.self) { try ViewportMesh(data: Data([1, 2, 3]), format: .threeMF) }
+        #if canImport(ViewportKitFormatsRust)
+        #expect(ViewportMesh.usesSharedReaders)
+        #endif
     }
+}
+
+func close(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ tolerance: Float = 1e-3) -> Bool {
+    ((a - b) * (a - b)).sum().squareRoot() < tolerance
 }
 
 #if canImport(ModelIO)

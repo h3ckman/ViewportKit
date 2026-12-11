@@ -78,21 +78,13 @@ public struct ViewportMesh: Hashable, Sendable {
         guard let format = ViewportFileFormat(pathExtension: url.pathExtension) else {
             throw ViewportFormatError.unsupportedFormat(url.pathExtension)
         }
-        switch format {
-        case .usd:
+        if format == .usd {
             self = try USDReader.read(url: url, options: options)
-        case .obj:
-            let data = try Data(contentsOf: url)
-            self = try OBJReader.read(data, options: options) { name in
-                try? Data(contentsOf: url.deletingLastPathComponent().appendingPathComponent(name))
+        } else {
+            let folder = url.deletingLastPathComponent()
+            self = try Self.read(try Data(contentsOf: url), format: format, options: options) { name in
+                try? Data(contentsOf: folder.appendingPathComponent(name))
             }
-        case .gltf:
-            let data = try Data(contentsOf: url)
-            self = try GLTFReader.read(data, options: options) { name in
-                try? Data(contentsOf: url.deletingLastPathComponent().appendingPathComponent(name))
-            }
-        default:
-            self = try ViewportMesh(data: try Data(contentsOf: url), format: format, options: options)
         }
         if parts.isEmpty || triangleCount == 0 { throw ViewportFormatError.empty }
     }
@@ -100,14 +92,35 @@ public struct ViewportMesh: Hashable, Sendable {
     /// Reads a file's bytes in a known format. OBJ materials and glTF buffers in other files
     /// aren't available this way; read from a URL for those.
     public init(data: Data, format: ViewportFileFormat, options: ViewportReadOptions = ViewportReadOptions()) throws {
+        guard format != .usd else { throw ViewportFormatError.needsFile }
+        self = try Self.read(data, format: format, options: options) { _ in nil }
+        if parts.isEmpty || triangleCount == 0 { throw ViewportFormatError.empty }
+    }
+
+    /// The Rust readers when their XCFramework is linked, the Swift readers otherwise.
+    static func read(_ data: Data, format: ViewportFileFormat, options: ViewportReadOptions,
+                     resource: @escaping @Sendable (String) -> Data?) throws -> ViewportMesh {
+        #if canImport(ViewportKitFormatsRust)
+        return try RustReaders.read(data, format: format, options: options, resource: resource)
+        #else
         switch format {
-        case .stl: self = try STLReader.read(data, options: options)
-        case .obj: self = try OBJReader.read(data, options: options) { _ in nil }
-        case .ply: self = try PLYReader.read(data, options: options)
-        case .threeMF: self = try ThreeMFReader.read(data, options: options)
-        case .gltf: self = try GLTFReader.read(data, options: options) { _ in nil }
+        case .stl: return try STLReader.read(data, options: options)
+        case .obj: return try OBJReader.read(data, options: options, resource: resource)
+        case .ply: return try PLYReader.read(data, options: options)
+        case .threeMF: return try ThreeMFReader.read(data, options: options)
+        case .gltf: return try GLTFReader.read(data, options: options, resource: resource)
         case .usd: throw ViewportFormatError.needsFile
         }
+        #endif
+    }
+
+    /// Whether files are read by the shared Rust readers (true when their XCFramework is linked).
+    public static var usesSharedReaders: Bool {
+        #if canImport(ViewportKitFormatsRust)
+        true
+        #else
+        false
+        #endif
     }
 }
 

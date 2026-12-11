@@ -11,7 +11,7 @@ Apple's frameworks draw 3D well, but there's no maintained, open viewport for *w
 | Product | What | Depends on |
 |---|---|---|
 | `ViewportKit` | Camera, input, hit-testing and renderer protocols, overlays (view cube, axes, scale bar), menu commands, accessibility, saved view state | SwiftUI, UIKit/AppKit only; camera and gesture logic also builds on Linux |
-| `ViewportKitFormats` | Readers for STL, OBJ (with MTL colours), PLY, 3MF (with the Production extension), glTF/GLB and USD into a plain mesh, in millimetres with Z up | Foundation; Model I/O for USD |
+| `ViewportKitFormats` | Readers for STL, OBJ (with MTL colours), PLY, 3MF (with the Production extension), glTF/GLB and USD into a plain mesh, in millimetres with Z up | The Rust readers in `rust/` (an XCFramework, shared with Android); Model I/O for USD |
 | `ViewportKitRealityKit` | A RealityKit renderer for meshes (`ModelScene`, `ModelSceneView`) with selection, move, rotate and scale handles, snapping and undo; `ModelViewer(url:)` | ViewportKit, ViewportKitFormats, RealityKit (iOS 18, macOS 15) |
 
 Other renderers plug in through `ViewportRenderer`: for example SlicerKit's Metal G-code preview ([h3ckman/SlicerKit](https://github.com/h3ckman/SlicerKit)).

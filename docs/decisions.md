@@ -10,6 +10,7 @@
 | VK-6 | One `ViewportKit` product: camera, input rules and protocols build on Linux; views, overlays and the string catalog compile only where SwiftUI exists | 2026-12-11 |
 | VK-7 | Our own readers for STL, OBJ, PLY, 3MF and glTF/GLB (portable, tested on Linux, units and axes explicit, with a ZIP and DEFLATE reader for 3MF); Model I/O only for USD, which it alone reads well | 2026-12-11 |
 | VK-8 | `ViewportKitRealityKit` draws with a `RealityView` (iOS 18, macOS 15) whose camera follows `ViewportCamera`; picking and handle drags use our own ray casts, so tests and every renderer agree; read-only views report objects as not movable | 2026-12-11 |
+| VK-9 | The file readers are a Rust crate (`rust/`, forge D-53), shipped to Apple platforms as an XCFramework through UniFFI and to Android later; ZIP through the `zip` crate; one conformance suite (`spec/formats`) for every implementation; Model I/O stays the Apple path for USD. Supersedes VK-7's Swift readers, which stay as the fallback until the first binary release | 2026-12-11 |
 
 ## VK-4 · Apple's pieces, rule by rule (2026-12-11)
 Evaluated against the iOS 17 / macOS 14 floor (SlicerKit's G-code preview uses ViewportKit and stays on iOS 17).
@@ -25,7 +26,7 @@ Evaluated against the iOS 17 / macOS 14 floor (SlicerKit's G-code preview uses V
 - **Out:** `ARView.installGestures` (ARView only, Y-up, plane translation), SceneKit's camera controller (deprecated).
 - **Later:** with an iOS 18 floor, `UIGestureRecognizerRepresentable` could attach the same recognisers to SwiftUI views directly instead of through an overlay view. Model I/O, Quick Look and AR Quick Look are evaluated with the formats and the RealityKit renderer (plan steps 4 and 5).
 
-## VK-7 · Format readers (2026-12-11)
+## VK-7 · Format readers (2026-12-11; superseded by VK-9)
 - **Model I/O** reads OBJ, PLY, STL and USD on Apple platforms, but it isn't on Linux (where the readers' tests run and an Android port would follow the same rules), it guesses units, it turns OBJ and STL Y-up, and it doesn't read 3MF or glTF. So ViewportKit reads STL, OBJ (with MTL colours), PLY, 3MF and glTF/GLB itself, from the formats' specifications, with explicit units and axes: printing formats are millimetres and Z up unless the file says otherwise (3MF's `unit`), glTF is metres and Y up, and `ViewportReadOptions` overrides both.
 - **USD** goes through Model I/O (`MDLAsset`), which reads `.usda`, `.usdc` and `.usdz`; the up axis comes from the stage and the unit from `metersPerUnit` when a text stage states it (else metres, as Apple's tools write). Not available on Linux.
 - **3MF** packages are ZIPs: a small ZIP and DEFLATE (RFC 1951) reader keeps them portable, since Linux has no Compression framework. The Production extension's `p:path` components are followed into other model parts.
@@ -38,4 +39,11 @@ Evaluated against the iOS 17 / macOS 14 floor (SlicerKit's G-code preview uses V
 - **Handles** are RealityKit entities scaled every camera change to a fixed size in points (84-point arms, 44-point touch targets); X and Y move arrows, a Z ring, a uniform-scale knob, cycled by `ModelTool` (Apple Pencil's double tap or squeeze). Objects turn about Z only and stay on the plate.
 - **Read-only:** `ModelScene.isEditable = false` (what `ModelViewer` uses) reports objects as not movable (`ViewportHit.ObjectHit.isMovable`, spec "What a drag grabs"), so a drag over an object orbits about it and a double tap fits it.
 - **Not yet:** per-vertex colours (RealityKit's materials don't read them; parts use their material colour), snapshots and thumbnails, USDZ export for AR Quick Look, and a sample app.
+
+## VK-9 · The readers in Rust (2026-12-11, forge D-53)
+- **Why:** Alex decided (forge D-53) that ViewportKit's readers are written once in Rust and shared with Android through UniFFI, like SlicerKit's own engine. Choosing files stays native (Files and the document picker on Apple, the system pickers on Android); the readers only turn bytes into a mesh.
+- **Shape:** `rust/crates/viewportkit-formats` (STL, OBJ with MTL, PLY, 3MF with the Production extension, glTF/GLB; `#![forbid(unsafe_code)]`; ZIP with the `zip` crate, XML with `quick-xml`, JSON with `serde_json`) and `rust/crates/viewportkit-formats-ffi` (UniFFI: flat `f32` arrays across the boundary, a callback for neighbouring files). `scripts/build-formats.sh` builds arm64 static libraries for iOS, the iOS Simulator and macOS into `rust/build/ViewportKitFormatsFFI.xcframework` and regenerates the Swift bindings in `Sources/ViewportKitFormatsRust`, which CI checks are current. Dependencies are permissive (`rust/NOTICE.md`).
+- **Conformance:** `spec/formats/expected.json` with the fixtures in `spec/formats/fixtures` is the suite every implementation passes: the Rust crate's `conformance` test, Swift's `ViewportKitFormatsTests` with either reader, and a Kotlin binding later. Fuzzing with `cargo-fuzz` runs weekly per format.
+- **The Swift readers stay as the fallback for now:** `Package.swift` uses the local XCFramework when it exists, else the release `rust/formats.lock.json` names, else the Swift readers. No release exists yet (binary releases need Alex's approval), so without the fallback the package's formats wouldn't work for anyone who just adds it. Once the first binary release is in the lock file, the Swift parsing code goes.
+- **USD** stays on Model I/O (VK-7).
 
