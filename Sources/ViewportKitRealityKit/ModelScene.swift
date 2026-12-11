@@ -486,3 +486,28 @@ extension ModelScene: ViewportRenderer {
     /// Tells the scene the view's size (the viewport's input view does this through the renderer).
     public func setViewSize(_ size: CGSize) { viewSize = size }
 }
+
+extension ModelScene {
+    /// A still image of the objects as placed, from `camera` or from the view that fits them
+    /// (selection and handles aren't drawn).
+    public func snapshot(width: Int, height: Int, camera: ViewportCamera? = nil,
+                         style: ViewportSnapshot.Style = ViewportSnapshot.Style()) -> ViewportImage {
+        let items = objects.flatMap { object in
+            let transform = object.transform
+            return object.mesh.parts.map { ViewportSnapshot.Item($0, transform: { transform.apply($0) }) }
+        }
+        return ViewportSnapshot.render(items, width: width, height: height, camera: camera, style: style)
+    }
+}
+
+extension ModelScene {
+    /// Writes the objects as placed to a USDZ file for AR Quick Look (meters, Y up).
+    public func writeUSDZ(to url: URL) throws {
+        let items = objects.flatMap { object in
+            let transform = object.transform
+            return object.mesh.parts.map { (part: $0, transform: { (p: SIMD3<Float>) in transform.apply(p) }) }
+        }
+        try ViewportMesh.writeUSDZ(items, to: url)
+    }
+}
+

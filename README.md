@@ -16,6 +16,9 @@ Apple's frameworks draw 3D well, but there's no maintained, open viewport for *w
 
 Other renderers plug in through `ViewportRenderer`: for example SlicerKit's Metal G-code preview ([h3ckman/SlicerKit](https://github.com/h3ckman/SlicerKit)).
 
+## Sample
+[`Examples/ViewingModels`](Examples/ViewingModels): open a model, navigate it, arrange it on a plate, and share a snapshot or a USDZ.
+
 ## Used by
 [Forge](https://github.com/h3ckman/forge), an iPhone and iPad 3D-printing studio, and SlicerKit's G-code preview.
 

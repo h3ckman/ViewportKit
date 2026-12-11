@@ -39,11 +39,11 @@ Not shared code by default, a shared spec: `docs/spec.md` holds the interaction 
 | 2 | Evaluate Apple's pieces; write `docs/spec.md` (rules, numbers, test vectors) | ViewportKit#1 | done (2026-12-11): VK-4, [`spec.md`](../spec.md), 28 vectors |
 | 3 | `ViewportKit` core: camera, input, protocols, overlays, test vectors passing | ViewportKit#1 | done (2026-12-11) |
 | 4 | `ViewportKitFormats`: STL, OBJ, 3MF, PLY, USD/USDZ, glTF/GLB with fixtures | ViewportKit#1 | done (2026-12-11, VK-7) |
-| 5 | `ViewportKitRealityKit` and `ModelViewer`; sample app; DocC | ViewportKit#1 | in progress: renderer, `ModelScene` editing, `ModelViewer`, DocC and a preview done (2026-12-11, VK-8); sample app, snapshots and USDZ export to do |
+| 5 | `ViewportKitRealityKit` and `ModelViewer`; sample app; DocC | ViewportKit#1 | done (2026-12-11, VK-8); the sample app, snapshots and USDZ export are 5b–5d |
 | 5a | Rust readers (VK-9, forge D-53): the crate, UniFFI bindings, the XCFramework build, the shared conformance suite, fuzzing | ViewportKit#1 | in progress (2026-12-11) |
-| 5b | Sample app (*Viewing 3D models on iPhone, iPad and Mac*): open a file, navigate, select, arrange | ViewportKit#1 | not started |
-| 5c | Snapshots and thumbnails as images (Quick Look, file lists, sharing) | ViewportKit#1 | not started |
-| 5d | USDZ export for AR Quick Look | ViewportKit#1 | not started |
+| 5b | Sample app (*Viewing 3D models on iPhone and iPad*, `Examples/ViewingModels`): open a file, navigate, select, arrange, share | ViewportKit#1 | done (2026-12-11); not yet run on a device or simulator |
+| 5c | Snapshots and thumbnails as images (Quick Look, file lists, sharing) | ViewportKit#1 | done (2026-12-11, VK-10) |
+| 5d | USDZ export for AR Quick Look | ViewportKit#1 | done (2026-12-11, VK-10; passes `usdchecker --arkit`) |
 | 5e | First binary release of the readers (Alex approves); then the Swift readers are removed | ViewportKit#1 | not started |
 | 6 | First release 0.1.0 (Alex approves) | ViewportKit#1 | not started |
 | 7 | SlicerKit's G-code preview and forge-ios's canvas, Quick Look and AR adopt it (forge `docs/plans/shared-viewport.md`) | SlicerKit#36 | not started |

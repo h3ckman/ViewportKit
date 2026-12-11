@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: MPL-2.0
+// Signing for running on a device: put your team in Team.local.xcconfig (git-ignored),
+// for example `DEVELOPMENT_TEAM = ABCDE12345`. The simulator needs nothing.
+#include? "Team.local.xcconfig"
+
+PRODUCT_BUNDLE_IDENTIFIER = org.viewportkit.samples.ViewingModels$(SAMPLE_CODE_DISAMBIGUATOR)
+SAMPLE_CODE_DISAMBIGUATOR = ${DEVELOPMENT_TEAM}
