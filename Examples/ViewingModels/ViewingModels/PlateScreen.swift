@@ -60,7 +60,7 @@ struct PlateScreen: View {
         do {
             let url = file.url
             let mesh = try await Task.detached(priority: .userInitiated) { try ViewportMesh(contentsOf: url) }.value
-            scene.add(mesh, name: file.name)
+            await scene.add(mesh, name: file.name)
             state = .ready
         } catch {
             state = .failed(error.localizedDescription)

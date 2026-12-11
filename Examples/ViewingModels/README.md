@@ -45,7 +45,17 @@ that becomes a USDZ in metres with Y up, which AR Quick Look shows at its real s
 1024-pixel PNG drawn on the CPU. Both are made off the main actor, only when someone shares:
 their cost grows with the model, and on the main actor they would freeze the screen.
 
+## Measure
+
+The stopwatch in the toolbar opens a benchmark. It times every bundled model, and any file in
+the app's Documents/Benchmark folder (copy big ones there with Files or Finder), from the start
+of reading to the first frame: reading (off the main actor), `await scene.add` (its points
+moved off the main actor), building RealityKit's meshes, and the first frame, plus the longest
+the main actor was busy. RealityKit's first scene in the app is timed on its own row; it costs
+about a second whatever is shown. Results are kept in Documents as JSON.
+
 ## Test
 
 `ViewingModelsUITests` opens every bundled model and checks that its 3D view appears, and the app
-answers, within a few seconds. CI runs it on an iPhone and an iPad simulator.
+answers, within a few seconds, and runs the benchmark to check that each bundled model is on
+screen within a second. CI runs them on an iPhone and an iPad simulator.

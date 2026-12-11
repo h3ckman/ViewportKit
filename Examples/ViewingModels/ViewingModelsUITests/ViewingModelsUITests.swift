@@ -37,6 +37,32 @@ final class ViewingModelsUITests: XCTestCase {
         }
     }
 
+    /// A small file is on screen within a second, from the start of reading to the first
+    /// frame, as the sample's benchmark measures it (after RealityKit's first scene, which it
+    /// times on its own row).
+    @MainActor
+    func testSmallFilesOnScreenWithinASecond() throws {
+        let app = XCUIApplication()
+        app.launch()
+        showModels(in: app)
+        app.buttons["Benchmark"].firstMatch.tap()
+        let run = app.buttons["Run"].firstMatch
+        XCTAssertTrue(run.waitForExistence(timeout: 10))
+        run.tap()
+        for file in ["Pair.3mf", "Cube.glb"] {
+            let row = app.descendants(matching: .any).matching(identifier: file).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 120), "\(file) was timed")
+            let value = try XCTUnwrap(row.value as? String)
+            let milliseconds = try XCTUnwrap(Int(value.split(separator: " ")[0]))
+            print("\(file) on screen in \(milliseconds) ms")
+            XCTAssertLessThan(milliseconds, 1000, "\(file) on screen in \(milliseconds) ms")
+        }
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Benchmark"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     /// Opens a model from the list and returns the seconds from the tap until its 3D view and
     /// its Share button are there.
     @MainActor

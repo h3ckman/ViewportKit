@@ -11,6 +11,7 @@ struct ContentView: View {
     @State private var selection: ModelFile?
     @State private var importing = false
     @State private var failure: String?
+    @State private var benchmarking = false
 
     var body: some View {
         NavigationSplitView {
@@ -22,6 +23,17 @@ struct ContentView: View {
             .navigationTitle("Models")
             .toolbar {
                 Button("Open", systemImage: "folder") { importing = true }
+                Button("Benchmark", systemImage: "stopwatch") { benchmarking = true }
+            }
+            .sheet(isPresented: $benchmarking) {
+                NavigationStack {
+                    BenchmarkScreen()
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Done") { benchmarking = false }
+                            }
+                        }
+                }
             }
             .fileImporter(isPresented: $importing, allowedContentTypes: ModelFile.contentTypes) { result in
                 do {

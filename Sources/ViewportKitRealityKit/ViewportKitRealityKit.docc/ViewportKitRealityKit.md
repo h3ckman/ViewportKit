@@ -19,7 +19,10 @@ in points, with snapping (finer with Apple Pencil, off while ⇧ is held) and un
 @State private var camera: ViewportCamera?
 
 ModelSceneView(scene: scene, camera: $camera)
-    .task { scene.add(try! ViewportMesh(contentsOf: url), name: "Part") }
+    .task {
+        let mesh = try? await Task.detached { try ViewportMesh(contentsOf: url) }.value
+        if let mesh { await scene.add(mesh, name: "Part") }
+    }
 ```
 
 The scene is millimeters with Z up; its RealityKit root turns that into RealityKit's meters with
@@ -44,3 +47,11 @@ Y up, and its camera follows ViewportKit's `ViewportCamera`.
 ### Sharing
 
 - ``ModelExport``
+
+### Load times
+
+Reading runs off the main actor, and so do moving a mesh's points (`await scene.add(_:name:)`)
+and building RealityKit's meshes, so a big model never freezes the screen. ``ModelLoadTimings``
+says how long each stage took, for budgets and benchmarks.
+
+- ``ModelLoadTimings``

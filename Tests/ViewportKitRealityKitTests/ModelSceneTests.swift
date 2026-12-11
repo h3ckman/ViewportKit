@@ -25,6 +25,8 @@ struct ModelSceneTests {
     let scene = ModelScene(stage: volume)
     let input = ViewportInput()
     let id: ModelObject.ID
+    /// The whole plate in view, as most of these tests drag from.
+    static let plateView = ViewportCamera.home(fitting: volume, focus: SIMD3(117.5, 117.5, 62.5), in: size)
 
     init() {
         id = scene.add(cube(), name: "Cube")
@@ -33,19 +35,32 @@ struct ModelSceneTests {
         input.renderer = scene
         input.setContent(scene)
         input.reduceMotion = true
+        input.setCamera(Self.plateView)
     }
 
     var camera: ViewportCamera { input.displayedCamera }
     func onScreen(_ p: SIMD3<Float>) -> CGPoint { camera.project(p, in: size)!.point }
     var cubeCenter: CGPoint { onScreen(SIMD3(117.5, 117.5, 10)) }
 
-    @Test("Objects land centered on the plate, resting on it, selected; the home view frames the plate")
+    @Test("Objects land centered on the plate, resting on it, selected; the home view frames them")
     func adding() {
         let box = scene[id]!.bounds
         #expect(close(box.center.x, 117.5) && close(box.center.y, 117.5) && close(box.min.z, 0))
         #expect(scene.selection == id)
+        let framed = scene.bounds!
+        #expect(close(framed.size.x, 30) && close(framed.size.y, 30) && close(framed.size.z, 20), "the cube with 5 mm around it")
+        #expect(close(framed.center.x, box.center.x) && close(framed.min.z, 0) && scene.homeFocus == nil)
+        #expect(scene.camera == Self.plateView, "the renderer was told where to draw from")
+        #expect(input.home.distance < Self.plateView.distance / 3, "home is close to the cube")
+    }
+
+    @Test("An empty plate frames the build volume; moving an object doesn't move the home view")
+    func homeView() {
+        let framed = scene.bounds
+        scene.setTransform(ModelTransform(translation: SIMD3(150, 100, 0)), of: id)
+        #expect(scene.bounds == framed)
+        scene.remove(id)
         #expect(scene.bounds == volume && scene.homeFocus!.z == 62.5)
-        #expect(scene.camera == input.home, "the renderer was told where to draw from")
     }
 
     @Test("Picking finds the cube's surface; empty space finds nothing")
@@ -140,7 +155,7 @@ struct ModelSceneTests {
         #expect(camera.yaw != start.yaw)
         #expect(scene.handleLayout(camera: camera, in: size) == nil)
         input.doubleTap(at: onScreen(scene[id]!.bounds.center))
-        #expect(close(camera.target.x, 117.5) && camera.distance < input.home.distance / 3)
+        #expect(close(camera.target.x, 117.5) && camera.distance < Self.plateView.distance / 3)
     }
 }
 

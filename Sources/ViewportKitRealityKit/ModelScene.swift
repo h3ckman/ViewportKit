@@ -100,6 +100,23 @@ public enum ModelTool: String, Hashable, Sendable, CaseIterable {
 /// arms, 44-point touch targets) or by dragging the selected object itself, with snapping. Undo
 /// and redo cover every change. Picking is our own ray cast, so it gives the same answer in
 /// tests and in every renderer.
+/// How long an object added to a ``ModelScene`` took to reach the screen, stage by stage,
+/// for load-time budgets and benchmarks. Reading the file comes before and is the caller's.
+public struct ModelLoadTimings: Hashable, Sendable {
+    /// Placing the mesh on the plate: ``ModelScene/add(_:name:)``.
+    public var add: Duration
+    /// Turning it into RealityKit meshes, on the main actor.
+    public var meshes: Duration?
+    /// From the start of `add` to the first frame RealityKit updated with it.
+    public var firstFrame: Duration?
+
+    public init(add: Duration, meshes: Duration? = nil, firstFrame: Duration? = nil) {
+        self.add = add
+        self.meshes = meshes
+        self.firstFrame = firstFrame
+    }
+}
+
 @MainActor
 @Observable
 public final class ModelScene {
@@ -118,6 +135,13 @@ public final class ModelScene {
     public private(set) var activeHandle: ModelHandle?
     /// Bumped by every change the drawing depends on, except the camera.
     public private(set) var revision = 0
+    /// How long the object added last took to reach the screen, stage by stage; filled in as a
+    /// ``ModelSceneView`` draws it.
+    public internal(set) var loadTimings: ModelLoadTimings?
+    /// The objects' bounds when one was last added or removed.
+    private var framedObjects: ViewportBounds?
+    /// The object added last and when, until it's drawn.
+    @ObservationIgnored var pendingDraw: (id: ModelObject.ID, added: ContinuousClock.Instant)?
 
     /// The camera last drawn from and the view's size (for handles sized in points).
     @ObservationIgnored public private(set) var camera = ViewportCamera(target: .zero, distance: 100)
@@ -148,15 +172,36 @@ public final class ModelScene {
     /// Adds a mesh, centered on the plate (or the origin) and resting on it, and selects it.
     @discardableResult
     public func add(_ mesh: ViewportMesh, name: String) -> ModelObject.ID {
+        insert(Self.placing(mesh), name: name, started: .now)
+    }
+
+    /// Adds a mesh like ``add(_:name:)``, moving its points off the main actor first: for big
+    /// meshes, whose points take a while to move.
+    @discardableResult
+    public func add(_ mesh: ViewportMesh, name: String) async -> ModelObject.ID {
+        let start = ContinuousClock.now
+        let placed = await Task.detached(priority: .userInitiated) { Self.placing(mesh) }.value
+        return insert(placed, name: name, started: start)
+    }
+
+    /// The mesh moved so the center of its base is at the origin, and its bounds there.
+    private nonisolated static func placing(_ mesh: ViewportMesh) -> (mesh: ViewportMesh, bounds: ViewportBounds) {
         var mesh = mesh
         let box = mesh.bounds ?? (SIMD3<Float>.zero, SIMD3<Float>.zero)
         let shift = SIMD3((box.min.x + box.max.x) / 2, (box.min.y + box.max.y) / 2, box.min.z)
         for i in mesh.parts.indices { mesh.parts[i].positions = mesh.parts[i].positions.map { $0 - shift } }
-        let local = ViewportBounds(min: box.min - shift, max: box.max - shift)
+        return (mesh, ViewportBounds(min: box.min - shift, max: box.max - shift))
+    }
+
+    private func insert(_ placed: (mesh: ViewportMesh, bounds: ViewportBounds), name: String,
+                        started start: ContinuousClock.Instant) -> ModelObject.ID {
         let center = stage.map { SIMD3($0.center.x, $0.center.y, 0) } ?? .zero
-        let object = ModelObject(id: UUID(), name: name, mesh: mesh, transform: ModelTransform(translation: center),
-                                 localBounds: local)
+        let object = ModelObject(id: UUID(), name: name, mesh: placed.mesh, transform: ModelTransform(translation: center),
+                                 localBounds: placed.bounds)
         objects.append(object)
+        frameObjects()
+        loadTimings = ModelLoadTimings(add: .now - start)
+        pendingDraw = (object.id, start)
         selection = object.id
         changed()
         return object.id
@@ -164,10 +209,22 @@ public final class ModelScene {
 
     public func remove(_ id: ModelObject.ID) {
         objects.removeAll { $0.id == id }
+        frameObjects()
         if selection == id { selection = nil }
         undoStack.removeAll { $0.id == id }
         redoStack.removeAll { $0.id == id }
         changed()
+    }
+
+    /// Frames the objects with room around them on the plate: a quarter of their widest side
+    /// on each side, so their handles and the plate around them show too.
+    private func frameObjects() {
+        guard let box = objects.map(\.bounds).reduce(nil, { $0?.union($1) ?? $1 }) else {
+            framedObjects = nil
+            return
+        }
+        let room = max(box.size.x, box.size.y) / 4
+        framedObjects = ViewportBounds(min: box.min - SIMD3(room, room, 0), max: box.max + SIMD3(room, room, 0))
     }
 
     public subscript(id: ModelObject.ID) -> ModelObject? { objects.first { $0.id == id } }
@@ -465,13 +522,21 @@ extension ModelScene: ViewportManipulating {
 
 extension ModelScene: ViewportRenderer {
     /// The stage, or the objects when there's no stage.
+    /// What the home view frames: the objects as they were when one was last added or
+    /// removed, or the stage while there are none. Moving objects doesn't move the home view.
     public var bounds: ViewportBounds? {
-        stage ?? objects.map(\.bounds).reduce(nil) { $0?.union($1) ?? $1 }
+        framedObjects ?? stage
+    }
+
+    /// Everything drawn: the stage and the objects where they are now.
+    var drawnBounds: ViewportBounds? {
+        objects.map(\.bounds).reduce(stage) { $0?.union($1) ?? $1 }
     }
 
     /// A printer's plate view looks at the bed's center a quarter of the way up the volume.
     public var homeFocus: SIMD3<Float>? {
-        stage.map { SIMD3($0.center.x, $0.center.y, $0.min.z + $0.size.z * 0.25) }
+        guard framedObjects == nil else { return nil }
+        return stage.map { SIMD3($0.center.x, $0.center.y, $0.min.z + $0.size.z * 0.25) }
     }
 
     public func draw(from camera: ViewportCamera) {
