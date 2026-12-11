@@ -477,19 +477,19 @@ uint64_t vkr_gcode_max_moves(const VKRContext *context);
  packed points (x, y, z floats): move m runs from point m to m + 1. `grid` holds
  `grid_vertex_count` packed points forming a line list for a bed grid, or is null. Both are
  read in place and copied once, into GPU memory. The layer draws nothing until
- `vkr_scene_set_gcode` gives it a range.
+ `vkr_gcode_layer_set` gives it a range.
 
  # Safety
  The arrays hold what the counts say; `out_layer` is valid.
  */
-int32_t vkr_scene_add_gcode(const VKRContext *context,
-                            VKRScene *scene,
-                            const float *points,
-                            const VKRGCodeSegment *segments,
-                            size_t move_count,
-                            const float *grid,
-                            size_t grid_vertex_count,
-                            uint32_t *out_layer);
+int32_t vkr_scene_add_gcode_layer(const VKRContext *context,
+                                  VKRScene *scene,
+                                  const float *points,
+                                  const VKRGCodeSegment *segments,
+                                  size_t move_count,
+                                  const float *grid,
+                                  size_t grid_vertex_count,
+                                  uint32_t *out_layer);
 
 /*
  Which moves of a G-code layer show, and how. A range past the last move is refused
@@ -498,7 +498,7 @@ int32_t vkr_scene_add_gcode(const VKRContext *context,
  # Safety
  Every pointer is valid.
  */
-int32_t vkr_scene_set_gcode(VKRScene *scene,
+int32_t vkr_gcode_layer_set(VKRScene *scene,
                             uint32_t layer,
                             const VKRGCodeState *state,
                             const VKRGCodePalette *palette);

@@ -36,12 +36,12 @@ pub unsafe extern "C" fn vkr_gcode_max_moves(context: *const Context) -> u64 {
 /// packed points (x, y, z floats): move m runs from point m to m + 1. `grid` holds
 /// `grid_vertex_count` packed points forming a line list for a bed grid, or is null. Both are
 /// read in place and copied once, into GPU memory. The layer draws nothing until
-/// `vkr_scene_set_gcode` gives it a range.
+/// `vkr_gcode_layer_set` gives it a range.
 ///
 /// # Safety
 /// The arrays hold what the counts say; `out_layer` is valid.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn vkr_scene_add_gcode(
+pub unsafe extern "C" fn vkr_scene_add_gcode_layer(
     context: *const Context,
     scene: *mut Scene,
     points: *const f32,
@@ -83,7 +83,7 @@ pub unsafe extern "C" fn vkr_scene_add_gcode(
 /// # Safety
 /// Every pointer is valid.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn vkr_scene_set_gcode(
+pub unsafe extern "C" fn vkr_gcode_layer_set(
     scene: *mut Scene,
     layer: u32,
     state: *const GCodeState,
