@@ -44,7 +44,7 @@ A turntable camera: `target` (mm), `yaw`, `pitch`, `distance` (mm), `verticalFie
 ## What a drag grabs
 The renderer reports the nearest handle within its touch target (whether the point is on its drawn shape, and its depth) and the nearest object under the point (its depth to the surface, and whether it's selected). Then, in order:
 1. On a handle's drawn shape, in front of the object: the **handle**.
-2. On the selected object (any object for the Pencil or a long press): the **object**.
+2. On the selected object (any object for the Pencil or a long press), if it's movable: the **object**. Read-only views report objects as not movable, so drags over them orbit about them.
 3. Within a handle's touch target: the **handle**.
 4. Otherwise the **camera** (orbit).
 

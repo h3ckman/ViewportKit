@@ -1,0 +1,145 @@
+// SPDX-License-Identifier: MPL-2.0
+import Foundation
+import simd
+import Testing
+import ViewportKit
+import ViewportKitFormats
+@testable import ViewportKitRealityKit
+
+let size = CGSize(width: 800, height: 600)
+let volume = ViewportBounds(min: .zero, max: SIMD3(235, 235, 250))
+
+/// A 20 mm cube as a mesh.
+func cube(_ edge: Float = 20) -> ViewportMesh {
+    let v: [SIMD3<Float>] = [SIMD3(0, 0, 0), SIMD3(1, 0, 0), SIMD3(1, 1, 0), SIMD3(0, 1, 0),
+                             SIMD3(0, 0, 1), SIMD3(1, 0, 1), SIMD3(1, 1, 1), SIMD3(0, 1, 1)].map { $0 * edge }
+    let t: [UInt32] = [0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7]
+    return ViewportMesh(parts: [.init(positions: v, indices: t)], format: .stl)
+}
+
+func close(_ a: Float, _ b: Float, _ tolerance: Float = 1e-3) -> Bool { abs(a - b) < tolerance }
+
+@Suite("Model scene")
+@MainActor
+struct ModelSceneTests {
+    let scene = ModelScene(stage: volume)
+    let input = ViewportInput()
+    let id: ModelObject.ID
+
+    init() {
+        id = scene.add(cube(), name: "Cube")
+        scene.setViewSize(size)
+        input.viewSize = size
+        input.renderer = scene
+        input.setContent(scene)
+        input.reduceMotion = true
+    }
+
+    var camera: ViewportCamera { input.displayedCamera }
+    func onScreen(_ p: SIMD3<Float>) -> CGPoint { camera.project(p, in: size)!.point }
+    var cubeCenter: CGPoint { onScreen(SIMD3(117.5, 117.5, 10)) }
+
+    @Test("Objects land centered on the plate, resting on it, selected; the home view frames the plate")
+    func adding() {
+        let box = scene[id]!.bounds
+        #expect(close(box.center.x, 117.5) && close(box.center.y, 117.5) && close(box.min.z, 0))
+        #expect(scene.selection == id)
+        #expect(scene.bounds == volume && scene.homeFocus!.z == 62.5)
+        #expect(scene.camera == input.home, "the renderer was told where to draw from")
+    }
+
+    @Test("Picking finds the cube's surface; empty space finds nothing")
+    func picking() {
+        let hit = scene.object(at: cubeCenter, camera: camera, in: size)
+        #expect(hit?.id == id)
+        #expect(hit.map { $0.point.y < 107.6 && $0.point.y > 107.4 } == true, "the front face")
+        #expect(scene.object(at: CGPoint(x: 5, y: 5), camera: camera, in: size) == nil)
+    }
+
+    @Test("Dragging the selected cube moves it across the plate in whole millimeters, and undo puts it back")
+    func dragObject() {
+        input.dragBegan(.touch, at: cubeCenter, location: cubeCenter)
+        input.dragChanged(.touch, to: CGPoint(x: cubeCenter.x + 63, y: cubeCenter.y))
+        input.dragEnded(.touch)
+        let moved = scene[id]!.transform.translation
+        #expect(moved.x > 125 && close(moved.x - 117.5, (moved.x - 117.5).rounded()) && close(moved.y, 117.5) && moved.z == 0)
+        #expect(scene.canUndo)
+        input.undoTapsEnabled = true
+        input.multiFingerTap(touches: 2)
+        #expect(close(scene[id]!.transform.translation.x, 117.5))
+        input.multiFingerTap(touches: 3)
+        #expect(close(scene[id]!.transform.translation.x, moved.x))
+    }
+
+    @Test("The Pencil snaps finely, ⇧ turns snapping off, and a cancelled drag puts it back")
+    func snapping() {
+        input.dragBegan(.pencil, at: cubeCenter, location: cubeCenter)
+        input.dragChanged(.pencil, to: CGPoint(x: cubeCenter.x + 7, y: cubeCenter.y))
+        let fine = scene[id]!.transform.translation.x - 117.5
+        #expect(close(fine * 10, (fine * 10).rounded()))
+        input.dragChanged(.pencil, to: CGPoint(x: cubeCenter.x + 7, y: cubeCenter.y), snapping: false)
+        input.dragEnded(.pencil, cancelled: true)
+        #expect(close(scene[id]!.transform.translation.x, 117.5))
+        #expect(!scene.canUndo)
+    }
+
+    @Test("The X arrow moves along X only; the ring turns in 15° steps; the knob scales in 5 % steps")
+    func handles() throws {
+        let layout = try #require(scene.handleLayout(camera: camera, in: size))
+        let (_, tip) = try #require(layout.segment(.moveX))
+        let start = onScreen(tip)
+        #expect(scene.hitTest(start, camera: camera, in: size).handle?.handle == .moveX)
+        input.dragBegan(.touch, at: start, location: start)
+        input.dragChanged(.touch, to: onScreen(tip + SIMD3(12.3, 0, 0)))
+        input.dragEnded(.touch)
+        #expect(close(scene[id]!.transform.translation.x, 129.5, 0.01) && close(scene[id]!.transform.translation.y, 117.5))
+
+        scene.tool = .rotate
+        let ring = try #require(scene.handleLayout(camera: camera, in: size))
+        let right = ring.ringCenter + SIMD3(ring.ringRadius, 0, 0)
+        input.dragBegan(.touch, at: onScreen(right), location: onScreen(right))
+        let quarter = ring.ringCenter + SIMD3(cos(1.4), sin(1.4), 0) * ring.ringRadius
+        input.dragChanged(.touch, to: onScreen(quarter))
+        input.dragEnded(.touch)
+        let degrees = scene[id]!.transform.rotation * 180 / .pi
+        #expect(close(degrees / 15, (degrees / 15).rounded(), 1e-3) && degrees > 60 && degrees < 100)
+
+        scene.tool = .scale
+        let knobLayout = try #require(scene.handleLayout(camera: camera, in: size))
+        let knob = onScreen(knobLayout.knob)
+        let middle = onScreen(scene[id]!.bounds.center)
+        input.dragBegan(.touch, at: knob, location: knob)
+        input.dragChanged(.touch, to: CGPoint(x: middle.x + (knob.x - middle.x) * 2, y: middle.y + (knob.y - middle.y) * 2))
+        input.dragEnded(.touch)
+        #expect(close(scene[id]!.transform.scale.x, 2, 0.051) && close(scene[id]!.bounds.min.z, 0, 1e-3))
+    }
+
+    @Test("Taps select and deselect; the Pencil cycles tools; hovering highlights")
+    func tapsAndTools() {
+        input.tap(at: CGPoint(x: 5, y: 5))
+        #expect(scene.selection == nil)
+        input.tap(at: cubeCenter)
+        #expect(scene.selection == id)
+        input.pencilAction()
+        #expect(scene.tool == .rotate)
+        input.hover(at: cubeCenter, source: .pencil)
+        #expect(scene.hovered == .object(id))
+        input.hover(at: nil)
+        #expect(scene.hovered == nil)
+    }
+
+    @Test("A read-only scene selects and fits, but drags orbit about the object")
+    func readOnly() {
+        scene.isEditable = false
+        let before = scene[id]!.transform
+        let start = camera
+        input.dragBegan(.touch, at: cubeCenter, location: cubeCenter)
+        input.dragChanged(.touch, to: CGPoint(x: cubeCenter.x + 60, y: cubeCenter.y))
+        input.dragEnded(.touch)
+        #expect(scene[id]!.transform == before)
+        #expect(camera.yaw != start.yaw)
+        #expect(scene.handleLayout(camera: camera, in: size) == nil)
+        input.doubleTap(at: onScreen(scene[id]!.bounds.center))
+        #expect(close(camera.target.x, 117.5) && camera.distance < input.home.distance / 3)
+    }
+}

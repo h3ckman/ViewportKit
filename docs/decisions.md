@@ -9,6 +9,7 @@
 | VK-5 | The spec's test vectors are produced by the Swift reference and checked by analytic tests; they are the contract for other implementations | 2026-12-11 |
 | VK-6 | One `ViewportKit` product: camera, input rules and protocols build on Linux; views, overlays and the string catalog compile only where SwiftUI exists | 2026-12-11 |
 | VK-7 | Our own readers for STL, OBJ, PLY, 3MF and glTF/GLB (portable, tested on Linux, units and axes explicit, with a ZIP and DEFLATE reader for 3MF); Model I/O only for USD, which it alone reads well | 2026-12-11 |
+| VK-8 | `ViewportKitRealityKit` draws with a `RealityView` (iOS 18, macOS 15) whose camera follows `ViewportCamera`; picking and handle drags use our own ray casts, so tests and every renderer agree; read-only views report objects as not movable | 2026-12-11 |
 
 ## VK-4 · Apple's pieces, rule by rule (2026-12-11)
 Evaluated against the iOS 17 / macOS 14 floor (SlicerKit's G-code preview uses ViewportKit and stays on iOS 17).
@@ -30,4 +31,11 @@ Evaluated against the iOS 17 / macOS 14 floor (SlicerKit's G-code preview uses V
 - **3MF** packages are ZIPs: a small ZIP and DEFLATE (RFC 1951) reader keeps them portable, since Linux has no Compression framework. The Production extension's `p:path` components are followed into other model parts.
 - **Hardening:** binary STL whose header starts with "solid", truncated files (the triangles that are there), NaN vertices dropped, index bounds checked, a triangle budget (`maximumTriangleCount`, 20 million by default) before memory is spent.
 - forge-ios's AGPL `MeshImport` was not copied; these readers are written fresh under MPL-2.0.
+
+## VK-8 · The RealityKit renderer (2026-12-11)
+- **`RealityView`** with a virtual camera: a `PerspectiveCamera` placed from `ViewportCamera` on every camera change (outside SwiftUI's update), under a root entity that turns millimetres with Z up into RealityKit's metres with Y up. `RealityView` needs iOS 18 and macOS 15, so the RealityKit product's views carry that availability while the core stays on iOS 17. `ARView` (iOS 13) was the alternative; `RealityView` is where Apple's work goes.
+- **Picking** is a Möller–Trumbore ray cast over each object's triangles after a box test, in Swift, not RealityKit's collision ray casts: the same answer in tests, no collision shapes to build for big meshes. A bounding-volume hierarchy is the lever if hover on million-triangle meshes gets slow.
+- **Handles** are RealityKit entities scaled every camera change to a fixed size in points (84-point arms, 44-point touch targets); X and Y move arrows, a Z ring, a uniform-scale knob, cycled by `ModelTool` (Apple Pencil's double tap or squeeze). Objects turn about Z only and stay on the plate.
+- **Read-only:** `ModelScene.isEditable = false` (what `ModelViewer` uses) reports objects as not movable (`ViewportHit.ObjectHit.isMovable`, spec "What a drag grabs"), so a drag over an object orbits about it and a double tap fits it.
+- **Not yet:** per-vertex colours (RealityKit's materials don't read them; parts use their material colour), snapshots and thumbnails, USDZ export for AR Quick Look, and a sample app.
 
