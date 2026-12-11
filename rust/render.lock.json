@@ -1,4 +1,8 @@
 {
-  "about": "The published ViewportKitRenderFFI.xcframework that Package.swift uses when there is no local build (rust/build); written by scripts/release-binaries.sh. Without it, ViewportKitWGPU is empty.",
-  "binary": null
+  "about": "The published ViewportKitRenderFFI.xcframework that Package.swift uses when there is no local build (rust/build); written by scripts/release-binaries.sh.",
+  "binary": {
+    "version": "0.1.0",
+    "url": "https://github.com/h3ckman/ViewportKit/releases/download/0.1.0/ViewportKitRenderFFI.xcframework.zip",
+    "checksum": "876bf34661d442b6c7037292609778b24d62b30e2f23573adb70675a1169d438"
+  }
 }
