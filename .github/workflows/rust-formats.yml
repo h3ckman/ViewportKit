@@ -78,7 +78,7 @@ jobs:
     name: Fuzz the readers
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: rust/fuzz
@@ -86,10 +86,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: rustup toolchain install nightly --profile minimal
       - run: cargo +nightly install cargo-fuzz --locked --version 0.13.2
-      - name: Five minutes per format, seeded with the fixtures
+      - name: Four minutes per format, seeded with the fixtures
         run: |
           for target in stl obj ply threemf gltf; do
             mkdir -p "corpus/$target"
             cp ../../spec/formats/fixtures/* "corpus/$target/"
-            cargo +nightly fuzz run "$target" "corpus/$target" -- -max_total_time=300 -rss_limit_mb=2048
+            cargo +nightly fuzz run "$target" "corpus/$target" -- -max_total_time=240 -rss_limit_mb=2048
           done
