@@ -86,3 +86,9 @@ Each file in `spec/vectors/` is one JSON object:
 - **Content calls** are logged as `begin <handle moveX | object N> <standard | fine>`, `move` or `move unsnapped`, `end`, `cancel`, `tap`, `undo`, `redo`, `hover …`, `pencil action`.
 - **Tolerances:** target 0.01 mm per 100 mm of distance, distance 0.1 %, angles 1e-4 rad.
 - The expectations were produced by the Swift reference and checked against the analytic tests (`CameraTests`, `GestureTests`); regenerate with `VIEWPORTKIT_WRITE_VECTORS=1 swift test --filter VectorTests` and review the diff.
+
+## Formats
+Every reader turns bytes into parts (positions, optional normals and colours, triangle indices, an optional part colour) in **millimetres with Z up**. STL, OBJ, PLY and 3MF are millimetres and Z up unless the file says otherwise (3MF's `unit`); glTF is metres and Y up (x, y, z becomes x, −z, y). Options override the unit and up axis and set a triangle budget (20 million by default). Colours are linear RGBA (sRGB values in files are converted). Mirroring transforms flip the winding back so triangles stay counter-clockwise from outside.
+
+The conformance suite is [`spec/formats/expected.json`](../spec/formats/expected.json) with the files in `spec/formats/fixtures`: each case names a file (or inline bytes), options, and the unit, triangle and part counts, part names, bounds, enclosed volume, normals and colours a reader must produce, or the error it must give (`tooLarge`, `malformed`, `empty`). The Rust crate and the Swift package both run it.
+

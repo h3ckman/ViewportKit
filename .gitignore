@@ -4,3 +4,8 @@
 *.xcuserstate
 xcuserdata/
 DerivedData/
+rust/target/
+rust/build/
+rust/fuzz/target/
+rust/fuzz/corpus/
+rust/fuzz/artifacts/
