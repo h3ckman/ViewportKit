@@ -20,7 +20,7 @@ Other renderers plug in through `ViewportRenderer`. The wgpu renderer in `rust/`
 [`Examples/ViewingModels`](Examples/ViewingModels): open a model, navigate it, arrange it on a plate, and share a snapshot or a USDZ.
 
 ## Used by
-[Forge](https://github.com/h3ckman/forge), an iPhone and iPad 3D-printing studio, and SlicerKit's G-code preview.
+[Thingforge](https://thingforge.app) ("Thingforge: Make It Real"), an iPhone and iPad 3D-printing studio ([h3ckman/forge-ios](https://github.com/h3ckman/forge-ios), built on [Forge](https://github.com/h3ckman/forge)), and [SlicerKit](https://github.com/h3ckman/SlicerKit)'s G-code preview.
 
 ## Licence
 [MPL-2.0](LICENSE). Contributions under the [Developer Certificate of Origin](CONTRIBUTING.md).
