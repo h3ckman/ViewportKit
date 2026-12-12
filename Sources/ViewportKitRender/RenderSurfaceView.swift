@@ -21,6 +21,9 @@ public final class RenderSurfaceView: UIView {
     private var target: RenderTarget?
     private var displayLink: CADisplayLink?
     private var needsDraw = false
+    /// Frames still to draw whether or not anything changed: a frame presented while the
+    /// view is still being attached or animated in (a sheet, a full-screen cover) can be lost.
+    private var settlingFrames = 0
 
     public init(scene: RenderScene) {
         self.scene = scene
@@ -41,6 +44,11 @@ public final class RenderSurfaceView: UIView {
 
     override public func layoutSubviews() {
         super.layoutSubviews()
+        settle()
+    }
+
+    private func settle() {
+        settlingFrames = 30
         setNeedsRender()
     }
 
@@ -57,15 +65,16 @@ public final class RenderSurfaceView: UIView {
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
         link.add(to: .main, forMode: .common)
         displayLink = link
-        setNeedsRender()
+        settle()
     }
 
     fileprivate func step(_ link: CADisplayLink) {
-        guard needsDraw else {
+        guard needsDraw || settlingFrames > 0 else {
             link.isPaused = true
             return
         }
         needsDraw = false
+        settlingFrames = max(settlingFrames - 1, 0)
         draw()
     }
 

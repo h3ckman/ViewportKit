@@ -44,8 +44,47 @@ impl BedLayer {
         grid_step: f32,
         style: &BedStyle,
     ) -> Result<BedLayer, Error> {
-        let size = Vec3::from_array(size);
-        let bed = geometry::bed(size, grid_step, style);
+        let device = context.device();
+        let (plate, plate_count, lines, line_count) =
+            Self::buffers(context, size, grid_step, style)?;
+        Ok(BedLayer {
+            plate,
+            plate_count,
+            lines,
+            line_count,
+            size: Vec3::from_array(size),
+            module: shader_module(context, "bed", SOURCE),
+            layout: device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("bed"),
+                bind_group_layouts: &[context.frame_layout()],
+                push_constant_ranges: &[],
+            }),
+            pipelines: PipelineCache::default(),
+        })
+    }
+
+    /// New geometry and colours, keeping the pipelines: a style change (such as the volume
+    /// turning red) costs a few hundred vertices, not a shader compile.
+    pub fn set(
+        &mut self,
+        context: &Context,
+        size: [f32; 3],
+        grid_step: f32,
+        style: &BedStyle,
+    ) -> Result<(), Error> {
+        (self.plate, self.plate_count, self.lines, self.line_count) =
+            Self::buffers(context, size, grid_step, style)?;
+        self.size = Vec3::from_array(size);
+        Ok(())
+    }
+
+    fn buffers(
+        context: &Context,
+        size: [f32; 3],
+        grid_step: f32,
+        style: &BedStyle,
+    ) -> Result<(wgpu::Buffer, u32, wgpu::Buffer, u32), Error> {
+        let bed = geometry::bed(Vec3::from_array(size), grid_step, style);
         let device = context.device();
         let buffer = |label, data: &[ColoredVertex]| {
             device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -56,20 +95,7 @@ impl BedLayer {
         };
         let (plate, lines) =
             context.checked(|| (buffer("plate", &bed.plate), buffer("grid", &bed.lines)))?;
-        Ok(BedLayer {
-            plate,
-            plate_count: bed.plate.len() as u32,
-            lines,
-            line_count: bed.lines.len() as u32,
-            size,
-            module: shader_module(context, "bed", SOURCE),
-            layout: device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("bed"),
-                bind_group_layouts: &[context.frame_layout()],
-                push_constant_ranges: &[],
-            }),
-            pipelines: PipelineCache::default(),
-        })
+        Ok((plate, bed.plate.len() as u32, lines, bed.lines.len() as u32))
     }
 }
 

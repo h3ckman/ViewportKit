@@ -186,16 +186,20 @@ impl Scene {
         grid_step: f32,
         style: &BedStyle,
     ) -> Result<(), Error> {
-        if let Some(id) = self.bed.take() {
-            self.remove_layer(id);
-        }
         if size[0] <= 0.0 || size[1] <= 0.0 {
+            if let Some(id) = self.bed.take() {
+                self.remove_layer(id);
+            }
             self.volume = None;
             return Ok(());
         }
-        let bed = BedLayer::new(context, size, grid_step, style)?;
-        // Opaque and depth-tested, so its place among the layers doesn't matter.
-        self.bed = Some(self.add_layer(Box::new(bed)));
+        if let Some(bed) = self.bed.and_then(|id| self.layer_mut::<BedLayer>(id)) {
+            bed.set(context, size, grid_step, style)?;
+        } else {
+            let bed = BedLayer::new(context, size, grid_step, style)?;
+            // Opaque and depth-tested, so its place among the layers doesn't matter.
+            self.bed = Some(self.add_layer(Box::new(bed)));
+        }
         self.volume = (size[2] > 0.0).then_some(Bounds {
             min: glam::Vec3::new(0.0, 0.0, -0.5),
             max: glam::Vec3::from_array(size),
