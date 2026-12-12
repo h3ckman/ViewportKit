@@ -62,13 +62,23 @@
 
 /*
  Handle shapes: an arrow along +X from -0.5 to 0.5, a ring of radius 1 in the XY plane, a
- sphere of radius 0.5.
+ sphere of radius 0.5; a cylinder along +X from -0.5 to 0.5 of radius 0.5, a cone along +X
+ (base of radius 0.5 at -0.5, tip at 0.5), a cube from -0.5 to 0.5, and a torus of radius 1
+ about +Z with a tube of radius 0.035.
  */
 #define VKR_HANDLE_ARROW 0
 
 #define VKR_HANDLE_RING 1
 
 #define VKR_HANDLE_SPHERE 2
+
+#define VKR_HANDLE_CYLINDER 3
+
+#define VKR_HANDLE_CONE 4
+
+#define VKR_HANDLE_CUBE 5
+
+#define VKR_HANDLE_TORUS 6
 
 /*
  `VKRGCodeState.coloring`: by line type, speed, fan, layer height, line width, volumetric
@@ -115,6 +125,23 @@ typedef struct VKRScene VKRScene;
  scene.
  */
 typedef struct VKRTarget VKRTarget;
+
+/*
+ The bed's colours, linear RGBA, and how often a grid line is a major one.
+ */
+typedef struct {
+  float plate[4];
+  float minor[4];
+  float major[4];
+  /*
+   The build volume's edges.
+   */
+  float volume[4];
+  /*
+   Every `major_every`-th grid line from the origin is a major line; 0 makes none major.
+   */
+  uint32_t major_every;
+} VKRBedStyle;
 
 /*
  One handle.
@@ -357,6 +384,41 @@ int32_t vkr_scene_set_bed(const VKRContext *context,
                           float y,
                           float z,
                           float grid_step);
+
+/*
+ The default bed colours.
+
+ # Safety
+ `style` is valid or null.
+ */
+void vkr_bed_style_init(VKRBedStyle *style);
+
+/*
+ `vkr_scene_set_bed` in the given colours (null: the defaults).
+
+ # Safety
+ `context` and `scene` are valid; `style` is valid or null.
+ */
+int32_t vkr_scene_set_bed_styled(const VKRContext *context,
+                                 VKRScene *scene,
+                                 float x,
+                                 float y,
+                                 float z,
+                                 float grid_step,
+                                 const VKRBedStyle *style);
+
+/*
+ Translucent triangles over the scene, replacing the last ones: `vertices` holds
+ `vertex_count` vertices of 7 floats (x, y, z in millimetres; r, g, b, a linear with
+ straight alpha), three a triangle. Hidden behind opaque things, they write no depth.
+
+ # Safety
+ `vertices` holds `vertex_count * 7` floats (or is null with a count of 0).
+ */
+int32_t vkr_scene_set_highlights(const VKRContext *context,
+                                 VKRScene *scene,
+                                 const float *vertices,
+                                 size_t vertex_count);
 
 /*
  The handles to draw this frame, over everything.

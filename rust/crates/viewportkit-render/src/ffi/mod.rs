@@ -15,7 +15,7 @@ use std::ffi::c_void;
 use std::ffi::{CString, c_char};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use crate::{Context, Error, FrameInput, HandleShape, Pick, Scene, Target};
+use crate::{BedStyle, Context, Error, FrameInput, HandleShape, Pick, Scene, Target};
 
 pub mod gcode;
 
@@ -34,10 +34,16 @@ pub const VKR_FLAG_HOVERED: u32 = 2;
 pub const VKR_FLAG_HIDDEN: u32 = 4;
 
 /// Handle shapes: an arrow along +X from -0.5 to 0.5, a ring of radius 1 in the XY plane, a
-/// sphere of radius 0.5.
+/// sphere of radius 0.5; a cylinder along +X from -0.5 to 0.5 of radius 0.5, a cone along +X
+/// (base of radius 0.5 at -0.5, tip at 0.5), a cube from -0.5 to 0.5, and a torus of radius 1
+/// about +Z with a tube of radius 0.035.
 pub const VKR_HANDLE_ARROW: u32 = 0;
 pub const VKR_HANDLE_RING: u32 = 1;
 pub const VKR_HANDLE_SPHERE: u32 = 2;
+pub const VKR_HANDLE_CYLINDER: u32 = 3;
+pub const VKR_HANDLE_CONE: u32 = 4;
+pub const VKR_HANDLE_CUBE: u32 = 5;
+pub const VKR_HANDLE_TORUS: u32 = 6;
 
 thread_local! {
     static LAST_ERROR: RefCell<CString> = RefCell::new(CString::default());
@@ -273,6 +279,92 @@ pub unsafe extern "C" fn vkr_scene_set_bed(
     })
 }
 
+/// The bed's colours, linear RGBA, and how often a grid line is a major one.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct VkrBedStyle {
+    pub plate: [f32; 4],
+    pub minor: [f32; 4],
+    pub major: [f32; 4],
+    /// The build volume's edges.
+    pub volume: [f32; 4],
+    /// Every `major_every`-th grid line from the origin is a major line; 0 makes none major.
+    pub major_every: u32,
+}
+
+/// The default bed colours.
+///
+/// # Safety
+/// `style` is valid or null.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vkr_bed_style_init(style: *mut VkrBedStyle) {
+    if let Some(style) = unsafe { style.as_mut() } {
+        let d = BedStyle::default();
+        *style = VkrBedStyle {
+            plate: d.plate,
+            minor: d.minor,
+            major: d.major,
+            volume: d.volume,
+            major_every: d.major_every,
+        };
+    }
+}
+
+/// `vkr_scene_set_bed` in the given colours (null: the defaults).
+///
+/// # Safety
+/// `context` and `scene` are valid; `style` is valid or null.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vkr_scene_set_bed_styled(
+    context: *const Context,
+    scene: *mut Scene,
+    x: f32,
+    y: f32,
+    z: f32,
+    grid_step: f32,
+    style: *const VkrBedStyle,
+) -> i32 {
+    guarded(|| {
+        let context = unsafe { context.as_ref() }.ok_or_else(|| invalid("no context"))?;
+        let scene = unsafe { scene.as_mut() }.ok_or_else(|| invalid("no scene"))?;
+        let style = unsafe { style.as_ref() }.map_or_else(BedStyle::default, |s| BedStyle {
+            plate: s.plate,
+            minor: s.minor,
+            major: s.major,
+            volume: s.volume,
+            major_every: s.major_every,
+        });
+        scene.set_bed_styled(context, [x, y, z], grid_step, &style)
+    })
+}
+
+/// Translucent triangles over the scene, replacing the last ones: `vertices` holds
+/// `vertex_count` vertices of 7 floats (x, y, z in millimetres; r, g, b, a linear with
+/// straight alpha), three a triangle. Hidden behind opaque things, they write no depth.
+///
+/// # Safety
+/// `vertices` holds `vertex_count * 7` floats (or is null with a count of 0).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vkr_scene_set_highlights(
+    context: *const Context,
+    scene: *mut Scene,
+    vertices: *const f32,
+    vertex_count: usize,
+) -> i32 {
+    guarded(|| {
+        let context = unsafe { context.as_ref() }.ok_or_else(|| invalid("no context"))?;
+        let scene = unsafe { scene.as_mut() }.ok_or_else(|| invalid("no scene"))?;
+        let vertices: &[[f32; 7]] = if vertex_count == 0 {
+            &[]
+        } else if vertices.is_null() {
+            return Err(invalid("no highlight vertices"));
+        } else {
+            unsafe { std::slice::from_raw_parts(vertices.cast::<[f32; 7]>(), vertex_count) }
+        };
+        scene.highlights(context).set(context, vertices)
+    })
+}
+
 /// One handle.
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -308,6 +400,10 @@ pub unsafe extern "C" fn vkr_scene_set_handles(
                 VKR_HANDLE_ARROW => HandleShape::Arrow,
                 VKR_HANDLE_RING => HandleShape::Ring,
                 VKR_HANDLE_SPHERE => HandleShape::Sphere,
+                VKR_HANDLE_CYLINDER => HandleShape::Cylinder,
+                VKR_HANDLE_CONE => HandleShape::Cone,
+                VKR_HANDLE_CUBE => HandleShape::Cube,
+                VKR_HANDLE_TORUS => HandleShape::Torus,
                 other => return Err(Error::InvalidArgument(format!("no handle shape {other}"))),
             };
             list.push((shape, h.transform, h.color));

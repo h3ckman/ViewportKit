@@ -55,17 +55,24 @@ func rustBinary(_ name: String, lock: String) -> Target? {
     #endif
 }
 
-// The wgpu renderer (rust/crates/viewportkit-render, forge D-56): ViewportKitWGPU draws a
-// ModelScene with it, from the local build or the release rust/render.lock.json names, and is
-// empty without either.
+// The wgpu renderer (rust/crates/viewportkit-render, forge D-56), from the local build or the
+// release rust/render.lock.json names. ViewportKitRender is its Swift API for any host (the
+// C module comes with it, for layers the API doesn't wrap, such as SlicerKit's G-code);
+// ViewportKitWGPU draws a ModelScene with it. Every app links one copy through this package.
 func wgpuRenderer() -> (products: [Product], targets: [Target]) {
     #if canImport(Darwin)
-    let binary = rustBinary("ViewportKitRenderFFI", lock: "render.lock.json")
-    return ([.library(name: "ViewportKitWGPU", targets: ["ViewportKitWGPU"])],
-            (binary.map { [$0] } ?? []) + [.target(name: "ViewportKitWGPU",
-                              dependencies: ["ViewportKit", "ViewportKitFormats", "ViewportKitRealityKit"]
-                                  + (binary == nil ? [] : ["ViewportKitRenderFFI"]),
-                              linkerSettings: [.linkedFramework("Metal"), .linkedFramework("QuartzCore")])])
+    guard let binary = rustBinary("ViewportKitRenderFFI", lock: "render.lock.json") else { return ([], []) }
+    // What the Rust static library needs from the system (rustc --print native-static-libs).
+    let linker: [LinkerSetting] = ["Metal", "QuartzCore", "CoreGraphics", "Foundation"].map { .linkedFramework($0) }
+        + [.linkedLibrary("objc"), .linkedLibrary("iconv")]
+    return ([.library(name: "ViewportKitRender", targets: ["ViewportKitRender", "ViewportKitRenderFFI"]),
+             .library(name: "ViewportKitWGPU", targets: ["ViewportKitWGPU"])],
+            [binary,
+             .target(name: "ViewportKitRender", dependencies: ["ViewportKitRenderFFI"], linkerSettings: linker),
+             .testTarget(name: "ViewportKitRenderTests", dependencies: ["ViewportKitRender"]),
+             .target(name: "ViewportKitWGPU",
+                     dependencies: ["ViewportKit", "ViewportKitFormats", "ViewportKitRealityKit", "ViewportKitRender",
+                                    "ViewportKitRenderFFI"])])
     #else
     return ([], [])
     #endif

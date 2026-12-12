@@ -6,10 +6,10 @@ name: Swift
 
 on:
   pull_request:
-    paths: ["Package.swift", "Sources/**", "Tests/**", "spec/**", "Examples/**", ".github/workflows/swift.yml"]
+    paths: ["Package.swift", "Sources/**", "Tests/**", "spec/**", "Examples/**", "rust/crates/viewportkit-render/**", ".github/workflows/swift.yml"]
   push:
     branches: [main]
-    paths: ["Package.swift", "Sources/**", "Tests/**", "spec/**", "Examples/**", ".github/workflows/swift.yml"]
+    paths: ["Package.swift", "Sources/**", "Tests/**", "spec/**", "Examples/**", "rust/crates/viewportkit-render/**", ".github/workflows/swift.yml"]
   workflow_dispatch:
 
 permissions:
@@ -39,6 +39,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: xcodebuild -version && swift --version
+      - name: The renderer at this commit (the Swift API builds against its header)
+        run: |
+          rustup toolchain install "$(sed -n 's/^channel = "\(.*\)"/\1/p' rust/rust-toolchain.toml)" --profile minimal \
+            --target aarch64-apple-ios-sim,aarch64-apple-darwin
+          scripts/build-render.sh --slice ios-simulator --slice macos
       - run: swift test
       - name: Build for the iOS Simulator
         run: |
@@ -83,6 +88,11 @@ jobs:
                       print(device["udid"]); sys.exit()
           sys.exit("no " + family + " simulator")')
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
+      - name: The renderer at this commit (the Swift API builds against its header)
+        run: |
+          rustup toolchain install "$(sed -n 's/^channel = "\(.*\)"/\1/p' rust/rust-toolchain.toml)" --profile minimal \
+            --target aarch64-apple-ios-sim,aarch64-apple-darwin
+          scripts/build-render.sh --slice ios-simulator --slice macos
       - name: Run the sample's UI tests
         run: |
           xcodebuild test -project Examples/ViewingModels/ViewingModels.xcodeproj -scheme ViewingModels \

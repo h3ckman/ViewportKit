@@ -6,7 +6,7 @@ use std::any::Any;
 use glam::Vec3;
 use wgpu::util::DeviceExt;
 
-use crate::geometry::{self, ColoredVertex};
+use crate::geometry::{self, BedStyle, ColoredVertex};
 use crate::layer::{Bounds, FrameState, Layer, PipelineCache, depth_state, shader_module};
 use crate::{Context, Error};
 
@@ -24,8 +24,8 @@ struct Pipelines {
     lines: wgpu::RenderPipeline,
 }
 
-/// A plate from the origin to `size` x and y, a grid every `grid_step` mm (heavier every
-/// five), and the volume's edges `size` z tall.
+/// A plate from the origin to `size` x and y, a grid every `grid_step` mm, and the volume's
+/// edges `size` z tall, coloured by a [`BedStyle`].
 pub struct BedLayer {
     plate: wgpu::Buffer,
     plate_count: u32,
@@ -38,15 +38,14 @@ pub struct BedLayer {
 }
 
 impl BedLayer {
-    pub fn new(context: &Context, size: [f32; 3], grid_step: f32) -> Result<BedLayer, Error> {
+    pub fn new(
+        context: &Context,
+        size: [f32; 3],
+        grid_step: f32,
+        style: &BedStyle,
+    ) -> Result<BedLayer, Error> {
         let size = Vec3::from_array(size);
-        let bed = geometry::bed(
-            size,
-            grid_step,
-            [0.16, 0.17, 0.19, 1.0],
-            [0.26, 0.27, 0.30, 1.0],
-            [0.35, 0.37, 0.42, 1.0],
-        );
+        let bed = geometry::bed(size, grid_step, style);
         let device = context.device();
         let buffer = |label, data: &[ColoredVertex]| {
             device.create_buffer_init(&wgpu::util::BufferInitDescriptor {

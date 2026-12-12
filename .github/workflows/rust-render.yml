@@ -8,11 +8,11 @@ name: Rust renderer
 
 on:
   pull_request:
-    paths: ["rust/**", "scripts/build-render.sh", "scripts/render-header.sh", "Sources/ViewportKitWGPU/**",
+    paths: ["rust/**", "scripts/build-render.sh", "scripts/render-header.sh", "Sources/ViewportKitWGPU/**", "Sources/ViewportKitRender/**",
             "Examples/**", "Package.swift", ".github/workflows/rust-render.yml"]
   push:
     branches: [main]
-    paths: ["rust/**", "scripts/build-render.sh", "scripts/render-header.sh", "Sources/ViewportKitWGPU/**",
+    paths: ["rust/**", "scripts/build-render.sh", "scripts/render-header.sh", "Sources/ViewportKitWGPU/**", "Sources/ViewportKitRender/**",
             "Examples/**", "Package.swift", ".github/workflows/rust-render.yml"]
   workflow_dispatch:
 

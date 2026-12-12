@@ -3,8 +3,9 @@
 
 use std::fmt;
 
+use crate::geometry::BedStyle;
 use crate::layer::{Bounds, Layer, Stage};
-use crate::layers::{BedLayer, HandleLayer, MeshLayer};
+use crate::layers::{BedLayer, HandleLayer, HighlightLayer, MeshLayer};
 use crate::{Context, Error};
 
 /// A layer's id in its scene, from 1; 0 is none.
@@ -22,6 +23,7 @@ pub struct Scene {
     meshes: Option<LayerId>,
     bed: Option<LayerId>,
     handles: Option<LayerId>,
+    highlights: Option<LayerId>,
 }
 
 impl fmt::Debug for Scene {
@@ -51,7 +53,12 @@ impl Scene {
         {
             *slot = None;
         }
-        for shortcut in [&mut self.meshes, &mut self.bed, &mut self.handles] {
+        for shortcut in [
+            &mut self.meshes,
+            &mut self.bed,
+            &mut self.handles,
+            &mut self.highlights,
+        ] {
             if *shortcut == Some(id) {
                 *shortcut = None;
             }
@@ -146,13 +153,38 @@ impl Scene {
             .expect("the handles layer is a HandleLayer")
     }
 
+    /// The highlights layer, made on first use.
+    pub fn highlights(&mut self, context: &Context) -> &mut HighlightLayer {
+        let id = match self.highlights {
+            Some(id) => id,
+            None => {
+                let id = self.add_layer(Box::new(HighlightLayer::new(context)));
+                self.highlights = Some(id);
+                id
+            }
+        };
+        self.layer_mut(id)
+            .expect("the highlights layer is a HighlightLayer")
+    }
+
     /// A plate `size` x by y mm from the origin with a grid every `grid_step` mm, and a build
-    /// volume `size` z tall. A zero size removes the bed and the volume.
+    /// volume `size` z tall, in the default colours. A zero size removes the bed and the volume.
     pub fn set_bed(
         &mut self,
         context: &Context,
         size: [f32; 3],
         grid_step: f32,
+    ) -> Result<(), Error> {
+        self.set_bed_styled(context, size, grid_step, &BedStyle::default())
+    }
+
+    /// [`Scene::set_bed`] in the given colours.
+    pub fn set_bed_styled(
+        &mut self,
+        context: &Context,
+        size: [f32; 3],
+        grid_step: f32,
+        style: &BedStyle,
     ) -> Result<(), Error> {
         if let Some(id) = self.bed.take() {
             self.remove_layer(id);
@@ -161,7 +193,7 @@ impl Scene {
             self.volume = None;
             return Ok(());
         }
-        let bed = BedLayer::new(context, size, grid_step)?;
+        let bed = BedLayer::new(context, size, grid_step, style)?;
         // Opaque and depth-tested, so its place among the layers doesn't matter.
         self.bed = Some(self.add_layer(Box::new(bed)));
         self.volume = (size[2] > 0.0).then_some(Bounds {

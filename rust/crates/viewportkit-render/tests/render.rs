@@ -9,7 +9,7 @@
 use std::path::PathBuf;
 
 use glam::{Mat4, Vec3};
-use viewportkit_render::{Context, FrameInput, HandleShape, Scene, Target, flags};
+use viewportkit_render::{BedStyle, Context, FrameInput, HandleShape, Scene, Target, flags};
 
 fn context() -> Option<Context> {
     match Context::new_blocking() {
@@ -258,4 +258,145 @@ fn reports_objects_outside_the_volume() {
     let (scene, cube, ball) = plate(&context);
     assert!(!scene.is_outside_volume(cube));
     assert!(scene.is_outside_volume(ball));
+}
+
+/// A styled bed with a red volume, a cube with a translucent footprint and face highlight,
+/// and a turn-and-scale gizmo built from cylinders, cones, cubes and tori.
+fn tools_plate(context: &Context) -> Scene {
+    let mut scene = Scene::new();
+    let style = BedStyle {
+        plate: [0.05, 0.05, 0.05, 1.0],
+        minor: [0.1, 0.1, 0.1, 1.0],
+        major: [0.2, 0.2, 0.2, 1.0],
+        volume: [0.8, 0.05, 0.05, 1.0],
+        major_every: 5,
+    };
+    scene
+        .set_bed_styled(context, [200.0, 200.0, 200.0], 10.0, &style)
+        .unwrap();
+    let (positions, indices) = cube(30.0);
+    let id = scene
+        .meshes()
+        .add(context, &positions, None, 3, &indices)
+        .unwrap();
+    let at = Mat4::from_translation(Vec3::new(85.0, 85.0, 0.0));
+    scene
+        .meshes()
+        .set(id, &at.to_cols_array(), [0.62, 0.68, 0.75, 1.0], 0)
+        .unwrap();
+    // The footprint, green at 35 %, and the top face in the accent at 70 %.
+    let quad = |z: f32, lo: f32, hi: f32, color: [f32; 4]| -> Vec<[f32; 7]> {
+        [[lo, lo], [hi, lo], [hi, hi], [lo, lo], [hi, hi], [lo, hi]]
+            .iter()
+            .map(|[x, y]| [*x, *y, z, color[0], color[1], color[2], color[3]])
+            .collect()
+    };
+    let mut highlights = quad(0.15, 80.0, 120.0, [0.1, 0.8, 0.2, 0.35]);
+    highlights.extend(quad(30.3, 85.0, 115.0, [0.0, 0.4, 1.0, 0.7]));
+    scene.highlights(context).set(context, &highlights).unwrap();
+    let centre = Vec3::new(100.0, 100.0, 15.0);
+    let place = |shape, m: Mat4, color| (shape, m.to_cols_array(), color);
+    let red = [0.9, 0.15, 0.1, 1.0];
+    let blue = [0.15, 0.4, 1.0, 1.0];
+    scene.handles(context).set(&[
+        // A scale arm along +X: a shaft and a cube tip.
+        place(
+            HandleShape::Cylinder,
+            Mat4::from_translation(centre + Vec3::new(25.0, 0.0, 0.0))
+                * Mat4::from_scale(Vec3::new(40.0, 2.0, 2.0)),
+            red,
+        ),
+        place(
+            HandleShape::Cube,
+            Mat4::from_translation(centre + Vec3::new(48.0, 0.0, 0.0))
+                * Mat4::from_scale(Vec3::splat(6.0)),
+            red,
+        ),
+        // A move arrow along +Y: a cone tip.
+        place(
+            HandleShape::Cone,
+            Mat4::from_translation(centre + Vec3::new(0.0, 45.0, 0.0))
+                * Mat4::from_rotation_z(std::f32::consts::FRAC_PI_2)
+                * Mat4::from_scale(Vec3::new(10.0, 6.0, 6.0)),
+            [0.15, 0.75, 0.2, 1.0],
+        ),
+        // A turn ring about Z.
+        place(
+            HandleShape::Torus,
+            Mat4::from_translation(centre) * Mat4::from_scale(Vec3::splat(35.0)),
+            blue,
+        ),
+    ]);
+    scene
+}
+
+#[test]
+fn draws_highlights_a_styled_bed_and_gizmo_shapes() {
+    let Some(context) = context() else { return };
+    let mut scene = tools_plate(&context);
+    let mut target = Target::offscreen(&context, SIZE, SIZE).unwrap();
+    target.draw(&context, &mut scene, &frame()).unwrap();
+    let pixels = target.read_pixels(&context).unwrap();
+    // Highlights draw nothing until set, and can be cleared again.
+    scene.highlights(&context).set(&context, &[]).unwrap();
+    target.draw(&context, &mut scene, &frame()).unwrap();
+    assert_ne!(
+        pixels,
+        target.read_pixels(&context).unwrap(),
+        "the highlights showed"
+    );
+    snapshot(&context, "tools_plate", &pixels);
+}
+
+#[test]
+fn refuses_highlights_that_are_not_whole_triangles() {
+    let Some(context) = context() else { return };
+    let mut scene = Scene::new();
+    assert!(
+        scene
+            .highlights(&context)
+            .set(&context, &[[0.0; 7]; 4])
+            .is_err()
+    );
+}
+
+#[test]
+fn handles_hide_each_other_but_not_behind_the_scene() {
+    let Some(context) = context() else { return };
+    let mut scene = Scene::new();
+    // A big cube between the camera and a handle: the handle still shows.
+    let (positions, indices) = cube(200.0);
+    let id = scene
+        .meshes()
+        .add(&context, &positions, None, 3, &indices)
+        .unwrap();
+    let at = Mat4::from_translation(Vec3::new(10.0, -60.0, -50.0));
+    scene
+        .meshes()
+        .set(id, &at.to_cols_array(), [0.5, 0.5, 0.5, 1.0], 0)
+        .unwrap();
+    let green = [0.0, 1.0, 0.0, 1.0];
+    scene.handles(&context).set(&[(
+        HandleShape::Cube,
+        (Mat4::from_translation(Vec3::new(110.0, 100.0, 0.0))
+            * Mat4::from_scale(Vec3::splat(40.0)))
+        .to_cols_array(),
+        green,
+    )]);
+    let frame = frame();
+    let mut target = Target::offscreen(&context, SIZE, SIZE).unwrap();
+    target.draw(&context, &mut scene, &frame).unwrap();
+    let pixels = target.read_pixels(&context).unwrap();
+    let view_projection =
+        Mat4::from_cols_array(&frame.projection) * Mat4::from_cols_array(&frame.view);
+    let clip = view_projection.project_point3(Vec3::new(110.0, 100.0, 0.0));
+    let (x, y) = (
+        ((clip.x + 1.0) / 2.0 * SIZE as f32) as usize,
+        ((1.0 - clip.y) / 2.0 * SIZE as f32) as usize,
+    );
+    let p = &pixels[(y * SIZE as usize + x) * 4..][..4];
+    assert!(
+        p[1] > 120 && p[0] < 100,
+        "the handle shows over the cube: {p:?}"
+    );
 }
