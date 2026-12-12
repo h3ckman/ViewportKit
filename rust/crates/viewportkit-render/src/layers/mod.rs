@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: MPL-2.0
-//! The layers ViewportKit draws itself: the bed, meshes, handles, G-code.
+//! The layers ViewportKit draws itself: the bed, meshes, highlights, handles, G-code.
 
 mod bed;
 pub mod gcode;
 mod handles;
+mod highlights;
 mod meshes;
 
 pub use bed::BedLayer;
 pub use gcode::GCodeLayer;
 pub use handles::{HandleLayer, HandleShape};
+pub use highlights::HighlightLayer;
 pub use meshes::MeshLayer;
 
 use bytemuck::{Pod, Zeroable};

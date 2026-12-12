@@ -116,3 +116,12 @@ That's 28 bytes a move. **Kinds:** 0 travel, 1 extrusion; every other value (GCo
 **Palette:** 4752 bytes, laid out as the shader's uniform block and `VKRGCodePalette`: 256 line-type colours, 5 gradient stops, 16 tool colours, travel, marker, bed grid and background (each four floats), then one byte per line type, nonzero where it shows.
 
 The vectors are [`spec/gcode/moves.json`](../spec/gcode/moves.json): each case is a move, its bytes, what's drawn for it and the value each numeric colouring reads, plus tool-colour and gradient cases. The Rust crate runs them (`tests/gcode_spec.rs`); GCodeKit's tests run the same file.
+
+## Plate drawing: handles, highlights and the bed
+What a platform hands the renderer to draw a plate's tools (`viewportkit_render.h`). Hit areas and drag rules stay with the platform's tool (above); these only say what's drawn.
+
+- **Handle shapes** (`VKR_HANDLE_*`), each placed by a column-major matrix with a linear RGBA colour: arrow (+X, −0.5 … 0.5), ring (flat, radius 1 in XY), sphere (radius 0.5), cylinder (+X, −0.5 … 0.5, radius 0.5), cone (+X, base of radius 0.5 at −0.5, tip at 0.5), cube (−0.5 … 0.5), torus (radius 1 about +Z, tube radius 0.035). A move arm is a cylinder and a cone, a scale arm a cylinder and a cube, a turn handle a torus.
+- **Handles draw in front of the scene** and hide each other by depth: their depth is squeezed into the front thousandth of the range (`HANDLE_DEPTH`, 0.001).
+- **Highlights** (`vkr_scene_set_highlights`): triangles of 7 floats a vertex (x, y, z mm; r, g, b, a linear, straight alpha), blended after the opaque layers, hidden behind them, writing no depth. Each call replaces the last set; an empty set clears them; a count that isn't a multiple of three is refused. Footprints, lay-flat faces and similar overlays use them.
+- **Bed style** (`VKRBedStyle`, `vkr_scene_set_bed_styled`): plate, minor line, major line and volume-edge colours, and `major_every` (every n-th line from the origin is major; 0: none). `vkr_bed_style_init` gives the defaults: plate (0.16, 0.17, 0.19), minor (0.26, 0.27, 0.30), major (0.416, 0.432, 0.48), volume (0.35, 0.37, 0.42), every 5th.
+- **Vectors:** `rust/crates/viewportkit-render/tests/render.rs` draws them (`tools_plate`, compared on lavapipe) and checks that a handle shows over a mesh in front of it; `geometry.rs` checks shapes are unit-sized with outward normals.

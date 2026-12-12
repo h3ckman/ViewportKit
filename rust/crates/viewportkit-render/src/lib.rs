@@ -20,6 +20,7 @@ mod scene;
 mod target;
 
 pub use context::{Context, DEPTH_FORMAT, Error, PICK_ID_FORMAT, PICK_POINT_FORMAT};
+pub use geometry::BedStyle;
 pub use layer::{
     Bounds, CameraState, FRAME_WGSL, FrameState, Layer, PipelineCache, Stage, TargetFormat,
     depth_state, shader_module,

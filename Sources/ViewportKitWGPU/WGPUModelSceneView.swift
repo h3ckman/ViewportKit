@@ -7,6 +7,7 @@ import UIKit
 import ViewportKit
 import ViewportKitFormats
 import ViewportKitRealityKit
+import ViewportKitRender
 import ViewportKitRenderFFI
 import simd
 
@@ -47,26 +48,13 @@ extension WGPUModelSceneView where Overlay == ViewportStandardOverlays {
     }
 }
 
-/// The device and pipelines, shared by every view.
-final class WGPUContext: @unchecked Sendable {
+/// The shared device (`RenderContext.shared`), as the C ABI's handle.
+struct WGPUContext {
     let handle: OpaquePointer
     let description: String
 
-    static let shared: WGPUContext? = {
-        do { return try WGPUContext() } catch {
-            Logger.wgpu.error("No wgpu context: \(String(describing: error))")
-            return nil
-        }
-    }()
-
-    private init() throws {
-        var out: OpaquePointer?
-        try check(vkr_context_create(&out))
-        guard let out else { throw WGPUError(code: VKR_ERR_INTERNAL, message: "no context") }
-        handle = out
-        var name = [CChar](repeating: 0, count: 256)
-        _ = vkr_context_describe(out, &name, name.count)
-        description = String(decoding: name.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+    static var shared: WGPUContext? {
+        RenderContext.shared.map { WGPUContext(handle: $0.handle, description: $0.adapterDescription) }
     }
 }
 

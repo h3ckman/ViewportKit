@@ -6,7 +6,7 @@ use std::any::Any;
 use glam::Vec3;
 use wgpu::util::DeviceExt;
 
-use crate::geometry::{self, ColoredVertex};
+use crate::geometry::{self, BedStyle, ColoredVertex};
 use crate::layer::{Bounds, FrameState, Layer, PipelineCache, depth_state, shader_module};
 use crate::{Context, Error};
 
@@ -24,8 +24,8 @@ struct Pipelines {
     lines: wgpu::RenderPipeline,
 }
 
-/// A plate from the origin to `size` x and y, a grid every `grid_step` mm (heavier every
-/// five), and the volume's edges `size` z tall.
+/// A plate from the origin to `size` x and y, a grid every `grid_step` mm, and the volume's
+/// edges `size` z tall, coloured by a [`BedStyle`].
 pub struct BedLayer {
     plate: wgpu::Buffer,
     plate_count: u32,
@@ -38,15 +38,53 @@ pub struct BedLayer {
 }
 
 impl BedLayer {
-    pub fn new(context: &Context, size: [f32; 3], grid_step: f32) -> Result<BedLayer, Error> {
-        let size = Vec3::from_array(size);
-        let bed = geometry::bed(
-            size,
-            grid_step,
-            [0.16, 0.17, 0.19, 1.0],
-            [0.26, 0.27, 0.30, 1.0],
-            [0.35, 0.37, 0.42, 1.0],
-        );
+    pub fn new(
+        context: &Context,
+        size: [f32; 3],
+        grid_step: f32,
+        style: &BedStyle,
+    ) -> Result<BedLayer, Error> {
+        let device = context.device();
+        let (plate, plate_count, lines, line_count) =
+            Self::buffers(context, size, grid_step, style)?;
+        Ok(BedLayer {
+            plate,
+            plate_count,
+            lines,
+            line_count,
+            size: Vec3::from_array(size),
+            module: shader_module(context, "bed", SOURCE),
+            layout: device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("bed"),
+                bind_group_layouts: &[context.frame_layout()],
+                push_constant_ranges: &[],
+            }),
+            pipelines: PipelineCache::default(),
+        })
+    }
+
+    /// New geometry and colours, keeping the pipelines: a style change (such as the volume
+    /// turning red) costs a few hundred vertices, not a shader compile.
+    pub fn set(
+        &mut self,
+        context: &Context,
+        size: [f32; 3],
+        grid_step: f32,
+        style: &BedStyle,
+    ) -> Result<(), Error> {
+        (self.plate, self.plate_count, self.lines, self.line_count) =
+            Self::buffers(context, size, grid_step, style)?;
+        self.size = Vec3::from_array(size);
+        Ok(())
+    }
+
+    fn buffers(
+        context: &Context,
+        size: [f32; 3],
+        grid_step: f32,
+        style: &BedStyle,
+    ) -> Result<(wgpu::Buffer, u32, wgpu::Buffer, u32), Error> {
+        let bed = geometry::bed(Vec3::from_array(size), grid_step, style);
         let device = context.device();
         let buffer = |label, data: &[ColoredVertex]| {
             device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -57,20 +95,7 @@ impl BedLayer {
         };
         let (plate, lines) =
             context.checked(|| (buffer("plate", &bed.plate), buffer("grid", &bed.lines)))?;
-        Ok(BedLayer {
-            plate,
-            plate_count: bed.plate.len() as u32,
-            lines,
-            line_count: bed.lines.len() as u32,
-            size,
-            module: shader_module(context, "bed", SOURCE),
-            layout: device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("bed"),
-                bind_group_layouts: &[context.frame_layout()],
-                push_constant_ranges: &[],
-            }),
-            pipelines: PipelineCache::default(),
-        })
+        Ok((plate, bed.plate.len() as u32, lines, bed.lines.len() as u32))
     }
 }
 

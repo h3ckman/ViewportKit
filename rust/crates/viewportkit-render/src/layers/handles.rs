@@ -30,6 +30,14 @@ pub enum HandleShape {
     Ring = 1,
     /// Radius 0.5.
     Sphere = 2,
+    /// Along +X from −0.5 to 0.5, radius 0.5.
+    Cylinder = 3,
+    /// Along +X: the base, radius 0.5, at −0.5 and the tip at 0.5.
+    Cone = 4,
+    /// From −0.5 to 0.5.
+    Cube = 5,
+    /// Radius 1 about +Z, a round tube of radius 0.035.
+    Torus = 6,
 }
 
 struct Shape {
@@ -37,10 +45,11 @@ struct Shape {
     count: u32,
 }
 
-/// Handles placed by the platform's tool each frame (it knows their touch targets), unlit,
-/// on top of the scene.
+/// Handles placed by the platform's tool each frame (it knows their touch targets), shaded
+/// flat, on top of the scene: their depth is squeezed in front of everything else, so they
+/// hide each other properly but nothing in the scene hides them.
 pub struct HandleLayer {
-    shapes: [Shape; 3],
+    shapes: [Shape; 7],
     handles: Vec<(HandleShape, Mat4, [f32; 4])>,
     slots: ObjectSlots,
     module: wgpu::ShaderModule,
@@ -70,6 +79,10 @@ impl HandleLayer {
                 shape("arrow", geometry::arrow()),
                 shape("ring", geometry::ring()),
                 shape("sphere", geometry::sphere()),
+                shape("cylinder", geometry::cylinder()),
+                shape("cone", geometry::cone()),
+                shape("cube", geometry::cube()),
+                shape("torus", geometry::torus()),
             ],
             handles: Vec::new(),
             slots,
@@ -114,7 +127,7 @@ impl Layer for HandleLayer {
                     layout: Some(layout),
                     vertex: wgpu::VertexState {
                         module,
-                        entry_point: Some("smooth_vertex"),
+                        entry_point: Some("handle_vertex"),
                         compilation_options: Default::default(),
                         buffers: &[VERTICES],
                     },
@@ -122,8 +135,7 @@ impl Layer for HandleLayer {
                         cull_mode: None,
                         ..Default::default()
                     },
-                    // Seen through whatever is in front of them.
-                    depth_stencil: Some(depth_state(false, wgpu::CompareFunction::Always)),
+                    depth_stencil: Some(depth_state(true, wgpu::CompareFunction::Less)),
                     multisample: wgpu::MultisampleState {
                         count: target.samples,
                         ..Default::default()
