@@ -1,11 +1,24 @@
 # SPDX-License-Identifier: MPL-2.0
 #
-# Drafts the GitHub release for a ViewportKit version. Started by hand, after the commit with
-# the release's lock files (scripts/release-binaries.sh) is on main. The notes come from the
-# Release note in each pull request since the last version (forge D-57, h3ckman/forge
-# tools/release/notes.py), after an optional hand-written intro. Then attach the zips and
-# SHA256SUMS to the draft and publish it, which creates the tag:
-#   gh release upload <version> rust/build/release/* && gh release edit <version> --draft=false
+# Publishes a ViewportKit version: one GitHub release with the Rust XCFrameworks
+# (ViewportKitFormatsFFI, ViewportKitRenderFFI) and SHA256SUMS attached. Started by hand.
+#
+#   1. binaries (macOS): scripts/release-binaries.sh <version> builds both XCFrameworks for iOS,
+#      the iOS Simulator and macOS, zips them, writes SHA256SUMS and points rust/formats.lock.json
+#      and rust/render.lock.json at this version's release assets; the Swift tests then run
+#      against them.
+#   2. publish: commits the lock files, drafts the release on that commit with the zips,
+#      SHA256SUMS and the notes, downloads the uploaded assets and checks them against
+#      SHA256SUMS and the committed lock files, then publishes the release, which tags the
+#      commit. The same commit then goes to main (or, if main moved, a PR brings it there).
+#
+# So the tag's Package.swift always names binaries attached to the same release. dry_run does
+# everything up to publishing, then deletes the draft and its branch.
+#
+# The notes come from the Release note in each pull request since the last version (forge D-57,
+# h3ckman/forge tools/release/notes.py), after an optional hand-written intro.
+# The macOS job runs on macos-26 unless the MACOS_RUNNER repository variable names another
+# runner label (for example a larger GitHub-hosted image when the standard one queues).
 name: Release
 
 on:
@@ -18,39 +31,191 @@ on:
         description: "Optional paragraph to open the release notes"
         required: false
         default: ""
+      dry_run:
+        description: "Build, commit, draft and check, then delete the draft instead of publishing"
+        type: boolean
+        default: false
 
 permissions:
-  contents: write   # the draft release
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 defaults:
   run:
     shell: bash
 
+env:
+  RUST_TOOLCHAIN: "1.85.1"   # keep in step with rust/rust-toolchain.toml
+
 jobs:
-  draft:
+  check:
+    name: Check the version
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Check the version
+        env:
+          VERSION: ${{ inputs.version }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$VERSION isn't MAJOR.MINOR.PATCH"; exit 1; }
+          if [ "$DRY_RUN" != true ] && [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::Release from main (or set dry_run)."; exit 1
+          fi
+          if gh api "repos/$GH_REPO/git/ref/tags/$VERSION" >/dev/null 2>&1; then
+            echo "::error::$VERSION is already tagged"; exit 1
+          fi
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            echo "::error::$VERSION already has a release (a draft?); delete it first."; exit 1
+          fi
+
+  binaries:
+    name: Build the XCFrameworks
+    needs: check
+    runs-on: ${{ vars.MACOS_RUNNER || 'macos-26' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Rust toolchain and Apple targets
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal \
+            --target aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-apple-darwin
+          xcodebuild -version
+
+      - name: Build, zip and lock
+        env:
+          VERSION: ${{ inputs.version }}
+        run: scripts/release-binaries.sh "$VERSION"
+
+      - name: The committed Swift bindings match the crate
+        run: git diff --exit-code Sources/ViewportKitFormatsRust
+
+      - name: Swift tests against the new binaries
+        run: swift test --filter ViewportKitFormatsTests
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-binaries
+          path: |
+            rust/build/release/
+            rust/formats.lock.json
+            rust/render.lock.json
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: ${{ inputs.dry_run && 'Dry run' || 'Publish' }}
+    needs: binaries
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write        # the release commit, the release and its tag
+      pull-requests: write   # the PR when main moved during the release
+      statuses: write        # the release-note check the release commit needs on main (forge D-57)
+    env:
+      VERSION: ${{ inputs.version }}
+      DRY_RUN: ${{ inputs.dry_run }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-binaries
+          path: built
+
+      - name: Commit the lock files
+        id: commit
+        run: |
+          cp built/formats.lock.json built/render.lock.json rust/
+          git diff rust/formats.lock.json rust/render.lock.json
+          if [ "$DRY_RUN" = true ]; then branch="release/$VERSION-dry-run-$GITHUB_RUN_ID"; else branch="release/$VERSION"; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "ViewportKit $VERSION" -m "The lock files name the XCFrameworks attached to the $VERSION release."
+          git push origin "HEAD:refs/heads/$branch"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: h3ckman/forge
           path: forge-tools
           sparse-checkout: tools/release
 
-      - name: Draft the release
+      - name: Assemble the notes
         env:
-          VERSION: ${{ inputs.version }}
           INTRO: ${{ inputs.intro }}
-          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.commit.outputs.sha }}
         run: |
-          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$VERSION isn't MAJOR.MINOR.PATCH"; exit 1; }
-          if gh release view "$VERSION" -R "${{ github.repository }}" >/dev/null 2>&1; then
-            echo "::error::$VERSION already has a release"; exit 1
-          fi
-          previous=$(gh api "repos/${{ github.repository }}/tags?per_page=100" --paginate --jq '.[].name' \
+          previous=$(gh api "repos/$GITHUB_REPOSITORY/tags?per_page=100" --paginate --jq '.[].name' \
             | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | { cat; echo "$VERSION"; } | sort -V | grep -B1 -x "$VERSION" | head -1)
-          python3 forge-tools/tools/release/notes.py assemble "${{ github.repository }}" "$previous" "${{ github.sha }}" \
+          python3 forge-tools/tools/release/notes.py assemble "$GITHUB_REPOSITORY" "$previous" "$SHA" \
             --version "$VERSION" --tag "$VERSION" --intro "$INTRO" --out notes.md
           cat notes.md >> "$GITHUB_STEP_SUMMARY"
-          gh release create "$VERSION" -R "${{ github.repository }}" --draft --target "${{ github.sha }}" \
-            --title "ViewportKit $VERSION" --notes-file notes.md
+
+      # Nothing is public until the uploaded assets have been checked against SHA256SUMS and
+      # the committed lock files.
+      - name: Draft the release and check its assets
+        env:
+          SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          gh release create "$VERSION" --draft --target "$SHA" --title "ViewportKit $VERSION" --notes-file notes.md \
+            built/build/release/*.zip built/build/release/SHA256SUMS
+          mkdir check && cd check
+          gh release download "$VERSION"
+          shasum -a 256 -c SHA256SUMS
+          for lock in formats render; do
+            git show "$SHA:rust/$lock.lock.json" > "$lock.lock.json"
+            file=$(basename "$(jq -r .binary.url "$lock.lock.json")")
+            want=$(awk -v f="$file" '$2 == f { print $1 }' SHA256SUMS)
+            [ -n "$want" ] || { echo "::error::$file isn't in SHA256SUMS."; exit 1; }
+            [ "$(jq -r .binary.checksum "$lock.lock.json")" = "$want" ] \
+              || { echo "::error::rust/$lock.lock.json's checksum isn't $file's."; exit 1; }
+            [ "$(jq -r .binary.url "$lock.lock.json")" = "https://github.com/$GITHUB_REPOSITORY/releases/download/$VERSION/$file" ] \
+              || { echo "::error::rust/$lock.lock.json doesn't name this release's asset."; exit 1; }
+            echo "rust/$lock.lock.json: $file $want"
+          done | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Delete the dry run's draft and branch
+        if: always() && inputs.dry_run && steps.commit.outputs.branch
+        env:
+          BRANCH: ${{ steps.commit.outputs.branch }}
+        run: |
+          gh release delete "$VERSION" --yes || true
+          git push origin --delete "$BRANCH"
+          echo "Dry run: nothing published." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish the release
+        if: ${{ !inputs.dry_run }}
+        run: |
+          gh release edit "$VERSION" --draft=false --latest
+          for lock in rust/formats.lock.json rust/render.lock.json; do
+            got=$(curl -fsSL "$(jq -r .binary.url "$lock")" | shasum -a 256 | cut -d' ' -f1)
+            [ "$got" = "$(jq -r .binary.checksum "$lock")" ] || { echo "::error::$lock's asset doesn't match after publishing."; exit 1; }
+          done
+          echo "Published $VERSION." >> "$GITHUB_STEP_SUMMARY"
+
+      # main requires the release-note check (forge D-57), which the built-in token's push
+      # doesn't start, so the commit gets its status here.
+      - name: Bring the release commit to main
+        if: ${{ !inputs.dry_run }}
+        env:
+          BRANCH: ${{ steps.commit.outputs.branch }}
+          SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state=success \
+            -f context="release-note / check" -f description="Release commit: the notes are the release's"
+          if git push origin "$SHA:refs/heads/main"; then
+            git push origin --delete "$BRANCH"
+          else
+            gh pr create --base main --head "$BRANCH" --title "ViewportKit $VERSION: lock files" \
+              --body "$(printf '%s\n\n## Release note\n```release-note\nnone\n```' \
+                "main moved while $VERSION was released; this brings its release commit (the lock files naming the $VERSION release's XCFrameworks) to main.")"
+          fi
