@@ -3,10 +3,9 @@
 #
 # Builds the Rust XCFrameworks for a release (the readers and the renderer, iOS, iOS Simulator
 # and macOS), zips them into rust/build/release/, writes SHA256SUMS, and points
-# rust/formats.lock.json and rust/render.lock.json at the release's download URLs. Merge the
-# lock files to main, run the Release workflow there (it drafts the release of that commit with
-# the notes, forge D-57), attach the zips and SHA256SUMS to the draft and publish it, which tags
-# the commit.
+# rust/formats.lock.json and rust/render.lock.json at the release's download URLs. The Release
+# workflow runs it on a macOS runner, commits the lock files, and attaches the zips and
+# SHA256SUMS to the release of that commit; run it locally to check a release build.
 #
 #   scripts/release-binaries.sh 0.1.0
 set -euo pipefail
