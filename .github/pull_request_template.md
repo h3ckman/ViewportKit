@@ -19,7 +19,7 @@ New | Improved | Fixed | Under the hood: one line, or none
 ## Checklist
 - [ ] Issue linked; commit messages reference it
 - [ ] Release note written (or `none`)
-- [ ] Docs, decisions, roadmap, and the log updated where needed
+- [ ] Docs, decisions and roadmap updated where needed
 - [ ] Other repos this touches updated in step (keep in sync)
 - [ ] Licenses checked for anything new (D-23); SPDX lines on new files
 - [ ] No secrets or personal network details
