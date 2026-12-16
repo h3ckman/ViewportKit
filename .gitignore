@@ -11,3 +11,7 @@ rust/fuzz/corpus/
 rust/fuzz/artifacts/
 Examples/*/Configuration/Team.local.xcconfig
 rust/target-s/
+
+# Claude Code: local settings, and its worktrees
+.claude/settings.local.json
+.claude/worktrees/
