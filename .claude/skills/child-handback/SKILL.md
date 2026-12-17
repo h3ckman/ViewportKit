@@ -28,7 +28,7 @@ A child's report is a claim. This checks it, by what the child's role hands back
   |---|---|---|
   | Engineer | a pushed diff with tests | the SHA from `git ls-remote --heads origin <branch>` matches the report; the tests it names exist and ran (step 2) |
   | Architect | a PR with the plan or draft decision; the `architect` subagent returns a committed branch instead, which you push from your own checkout (`git push origin <branch>:refs/heads/docs/<name>`) and open as a docs-only draft PR | every option has its cost and the decisions it touches; the recommendation follows from them; nothing in it is decided. Then take the choice to Alex, or make it yourself if it's small and reversible, as a Ruling line |
-  | Reviewer | a verdict at a SHA | "ok at <SHA>", or numbered must-fixes with `file:line`; the SHA is the branch's head, or the commits since are reviewed too |
+  | Reviewer | a verdict at a SHA, and its review entry on the PR | "ok at <SHA>", or numbered must-fixes with `file:line`; the SHA is the branch's head, or the commits since are reviewed too. On the PR, one entry starting `Approved at <full SHA>` or `Changes requested at <full SHA>:` (a reviewer agent returns that line, and you post it with `gh pr review N --comment --body "…"`) |
   | Verifier | evidence for each check | every check in its brief has its number, command, result (pass, fail, not run or pending) and output; each ran in that turn, at the SHA you'll merge, or it doesn't count; it fixed nothing |
   | Researcher | a report with sources | the report is at the path it gives, or in the message when its brief said so; each fact has a source (a URL, or a path with a line); the gaps are named |
   | Manager | the integration state | the integration branch's SHA, what merged in, each check's result at that SHA, the reviewer's and verifier's verdicts, what's open |
@@ -69,7 +69,11 @@ A child's report is a claim. This checks it, by what the child's role hands back
   - what changed;
   - what to run or look at;
   - the decisions, each with a recommendation.
-- **Anything else:** merge it as the PR rules say: ready once, then `gh pr merge <N> --auto --squash --match-head-commit <the SHA you reviewed>`.
+- **Anything else:** merge it as the PR rules say, once the reviews hold at the head:
+  - run `gh pr view <N> --json reviews,headRefOid`;
+  - merge only when each named reviewer's latest entry starts `Approved at` and names the current `headRefOid`. A new push voids every earlier entry, so the reviewers post again at the new SHA;
+  - entries are comment reviews: every PR is opened from Alex's account, and GitHub rejects an author's own `--approve`, so the branch rule asks for 0 approvals and these entries are the gate;
+  - then ready once, and `gh pr merge <N> --auto --squash --match-head-commit <that headRefOid>`.
 - **Follow-ups:**
   - Each becomes an issue (labeled), or goes into the next wave's plan.
   - Anything another repo needs goes to that repo's session, or into the director's own PR there, in the same session.

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MPL-2.0
 # Claude Code PreToolUse hook for Bash (h3ckman/forge#128), installed at
 # ~/.claude/hooks/guard-bash.sh by tools/claude/install.sh.
-# Turns six mistakes that have actually happened into an instant, explained denial
+# Turns seven mistakes that have happened or that a review found into an instant, explained denial
 # instead of a permission prompt or a silent failure. Everything else passes through
 # (exit 0 with no output = no decision; normal permission rules still apply).
 #
@@ -15,6 +15,12 @@
 #      ./scripts/* allow rule doesn't cover, so it stops for the user's approval.
 #   6. gh pr merge --admin, which skips CI, on a PR that changes more than docs: .md files
 #      and anything under docs/ (h3ckman repos).
+#   7. Setting git's environment for a command: a GIT_CONFIG_* variable anywhere, or any other
+#      GIT_* variable (GIT_SSH_COMMAND, GIT_EXTERNAL_DIFF, GIT_PAGER, GIT_EDITOR, GIT_ASKPASS...)
+#      on a command line that runs git. These set config keys or programs git runs, without the
+#      git config or git -c ask. A name in an argument, such as a grep pattern, passes.
+#   8. git -c or --config-env among git's options before the subcommand (git --no-pager -c ...,
+#      git --git-dir=x -c ...), which the git -c asks, matching by prefix, can't see.
 # Tests: tools/claude/test.sh. GUARD_BASH_GH replaces gh there, and GUARD_BASH_GH_TIMEOUT
 # (seconds, default 10) limits it.
 set -u
@@ -127,6 +133,24 @@ if [ -n "$merge_seg" ] && is_h3ckman "$merge_seg" && grep -qE '(^| )--admin( |$)
   if [ -n "$code" ]; then
     deny "--admin skips CI, so it's only for docs-only PRs (.md files and anything under docs/). This PR also changes ${code% }. Use: gh pr merge <N> --auto --squash --match-head-commit <the SHA you reviewed>."
   fi
+fi
+
+# 7. A GIT_* assignment where the shell takes it as one: at the start of a command (after
+#    ; & | ( && || or a newline), after env and its options, after export, or after other
+#    assignments in the same prefix. The same name inside an argument isn't an assignment.
+#    GIT_CONFIG_* is refused on any command line; the other GIT_* names where git runs.
+assign='(^|[;&|(]|&&|\|\|)[[:space:]]*((env|export)([[:space:]]+-[^[:space:]]*)*[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*'
+runs_git='(^|[[:space:];&|(/"'"'"'\\])git([[:space:]]|["'"'"']|$)'
+if grep -qE "${assign}GIT_CONFIG[A-Za-z0-9_]*=" <<<"$cmd" \
+   || { grep -qE "${assign}GIT_[A-Za-z0-9_]*=" <<<"$cmd" && grep -qE "$runs_git" <<<"$cmd"; }; then
+  deny "Don't set GIT_* variables for a command: they set config keys or programs git runs (GIT_CONFIG_*, GIT_SSH_COMMAND, GIT_EXTERNAL_DIFF, GIT_PAGER, GIT_EDITOR, GIT_ASKPASS), and so skip the ask on git config and git -c. This refusal holds whether or not the sandbox is on, so there's no way around it: rewrite the command without the variable (for example --no-pager instead of GIT_PAGER=cat), or ask Alex."
+fi
+
+# 8. git -c or --config-env among git's own options, before the subcommand: the git -c asks
+#    match by prefix, so an option before it (--no-pager, --git-dir=x, -C x) hides it.
+gitopt='(-C|--git-dir|--work-tree|--namespace|--super-prefix|--exec-path)[[:space:]]+[^[:space:]-][^[:space:]]*|-[^[:space:]]+'
+if grep -qE "(^|[;&|(]|&&|\|\|)[[:space:]]*((env|command|exec)([[:space:]]+-[^[:space:]]*)*[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*\\\\?([^[:space:];&|]*/)?git([[:space:]]+($gitopt))*[[:space:]]+(-c|--config-env)([[:space:]]|=|\$)" <<<"$cmd"; then
+  deny "Don't pass -c or --config-env to git: they set config keys for the command, some of which run code, past the ask on git config and git -c. This refusal holds whether or not the sandbox is on, so there's no way around it: rewrite the command without -c (for example --no-pager instead of -c core.pager=cat), or ask Alex."
 fi
 
 exit 0

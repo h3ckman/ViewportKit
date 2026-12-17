@@ -34,6 +34,13 @@ To your parent with `SendMessage` (`to` = `{{parent id}}`), in under 15 lines th
 - then notes that don't block;
 - any Ruling line, for a call the goals left open: `Ruling: what — why — cost if wrong`.
 
+**The review entry,** before you message your parent: post exactly one entry on the PR, at the commit you reviewed.
+- Approved: `gh pr review {{pr number}} --comment --body "Approved at <full 40-char SHA>. <one-line summary>"`
+- Must-fixes: `gh pr review {{pr number}} --comment --body "Changes requested at <full 40-char SHA>: 1. … 2. …"`
+- Never `--approve` or `--request-changes`: every PR is opened from Alex's account, and GitHub rejects those on an author's own PR. The entry starting `Approved at <SHA>` is the approval.
+- Read it back with `gh pr view {{pr number}} --json reviews`, and link it in your verdict.
+- In a repo without PRs (forge-business), the same line goes in your message to your parent.
+
 After fixes, review only the new commits, at the new SHA, and send a new verdict. There are at most 3 fix rounds; after the third, list what's still wrong and your parent rules on it.
 
 ---

@@ -118,6 +118,7 @@ Then check the title with `get_session` and fix it with `set_session_title` if i
 - **It never builds features or does a child's work.** It waits for children instead.
 - **It doesn't poll or hover.** It starts children with `wake_when_done`, does other coordination meanwhile, and acts when a child's turn ends or it sends a message.
 - **Its sessions start on Alex's turns only.** On any other turn it proposes a card.
+- **Who starts whose children:** a manager starts its own children: by a card (`start_session`, `own_initiative`) or on Alex's word in its session. The director starts only managers and its own direct children.
 - **It keeps its context lean.** It delegates reading big diffs and logs to subagents or the child, and keeps the plan and state in files and issues, not in the conversation. When the context gets large (`get_usage`), it writes the state into the umbrella issue (each child, its branch and PR, the decisions pending) and asks Alex to start a fresh director from it.
 - **At kickoff** it runs `./tools/claude/install.sh --check` in forge, and tells Alex to run the install if anything differs.
 
@@ -130,6 +131,7 @@ Then check the title with `get_session` and fix it with `set_session_title` if i
 - **One writer per set of files.** Every brief names the folders its child owns. Sessions that touch the same files run one after another. Work in other repos or new packages runs alongside them.
 - **Related parallel sessions talk directly** (Alex, 2026-12-16), not through a relay session. Their parent gives them a narrow rule in their briefs: what to tell each other and when (a shared interface changed, a file to stay out of, a finding the other must act on). Each such message copies the parent.
 - **A UI wave has a conventions lead** (Alex, 2026-12-16): a pinned `Reviewer` session that reviews every UI PR before it merges. The director merges only on its "ok", at the SHA it checked. Its must-fixes go back to the PR's session; its notes don't block. The director and managers ask it the convention questions, and children may too, copying their parent.
+- **Merging on reviews:** every reviewer leaves exactly one review entry on the PR at the commit it reviewed, `Approved at <full SHA>. …` or `Changes requested at <full SHA>: 1. …`, posted with `gh pr review N --comment` (a reviewer agent returns the line, and its parent posts it). Before merging, run `gh pr view N --json reviews,headRefOid`, and merge only when each named reviewer's latest entry starts `Approved at` and names the current `headRefOid`. A new push voids every earlier entry. Never `--approve` or `--request-changes`: PRs are opened from Alex's account, and GitHub rejects an author's own approval.
 - **The disk:** `guard-bash` refuses builds under 20 GB free, and `session-start` warns under 25 GB. Then the director archives merged worktrees; archiving one also deletes its DerivedData folder and its Rust `target/` folder. Children never delete things to make room; they tell their parent.
 
 ## Refresh points: new settings and rules

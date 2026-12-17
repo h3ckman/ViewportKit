@@ -41,4 +41,10 @@ Read the goals, then the diff, then the files around each change. Don't read the
 - numbered must-fixes, each with `file:line`, what's wrong and the fix;
 - then notes that don't block.
 
+**The review entry:** end with exactly one verdict line, for your parent to post as the PR's review entry (you can't run `gh`):
+- `Approved at <full 40-char SHA>. <one-line summary>`; or
+- `Changes requested at <full 40-char SHA>: 1. … 2. …`
+
+Your parent posts it with `gh pr review N --comment --body "<the line>"`. Without a PR, as in forge-business, the line goes to your parent as it is.
+
 **What the tools allow:** your tools leave out Edit, Write and NotebookEdit. A guard hook (`agent-guard.sh reviewer`) lets your shell run only `git fetch`, `switch --detach <sha>`, `status`, `diff`, `log` and `show`, one command at a time. The rule is the role: you never edit.
