@@ -9,7 +9,9 @@
 #
 # It checks the changed files with the tools that fit them. A check whose tool isn't installed
 # is skipped:
-#   docs       forge's docs check (tools/docs/check.py), in repos with docs/README.md
+#   docs       the docs check from the kit release (scripts/docs-check/; forge runs tools/docs/),
+#              in repos with docs/README.md
+#   kit        the kit's copies match .claude/kit.json, offline (D-66)
 #   secrets    gitleaks over the changes
 #   json       changed .json and .xcstrings files parse
 #   shell      bash -n, then shellcheck (errors only), on changed shell scripts
@@ -24,8 +26,8 @@
 # Usage: scripts/check.sh [--staged | --all] [--base <ref>] [--only <checks>] [--skip <checks>]
 #   (default)  the whole branch: committed, uncommitted and untracked changes since the base,
 #              with builds and the layer's checks. The Stop hook runs this.
-#   --staged   staged files only, as staged, and only the fast checks: docs, secrets, json,
-#              shell, workflows and python. The git pre-commit hook runs this.
+#   --staged   staged files only, as staged, and only the fast checks: docs, kit, secrets,
+#              json, shell, workflows and python. The git pre-commit hook runs this.
 #   --all      every file in the repo, for instance after changing this script
 #   --base     compare with this ref instead of the remote's default branch
 #   --only     run only these checks, comma-separated, named as above or by the layer
@@ -190,6 +192,9 @@ nearest() {
   done | sort -u
 }
 
+# A file's modification time in seconds: GNU stat, then BSD's.
+mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null; }
+
 # The DerivedData folder Xcode last built this checkout's project in, so a check reuses the
 # session's build instead of starting cold. Each folder's info.plist names its project, also
 # for folders a session named with -derivedDataPath; info.plist changes only when the folder is
@@ -201,8 +206,7 @@ derived_data_for() {
       [ -f "$plist" ] || continue
       [ "$(/usr/libexec/PlistBuddy -c 'Print :WorkspacePath' "$plist" 2>/dev/null)" = "$project_path" ] || continue
       folder=${plist%/info.plist}
-      t=$(stat -f %m "$folder/Logs/Build/LogStoreManifest.plist" 2>/dev/null) \
-        || t=$(stat -f %m "$plist" 2>/dev/null) || continue
+      t=$(mtime "$folder/Logs/Build/LogStoreManifest.plist") || t=$(mtime "$plist") || continue
       if [ "$t" -gt "$newest_time" ]; then newest_time=$t; newest=$folder; fi
     done
   done
@@ -247,22 +251,68 @@ xcode_build() {
   run xcode "$label" xcodebuild "${args[@]}" build
 }
 
-# docs: forge's docs check, in the repos laid out as D-46 says (docs/README.md).
+# docs: the docs check, in the repos laid out as D-46 says (docs/README.md). It comes with the kit
+# release (scripts/docs-check/); forge runs its source, tools/docs/. Nothing reads forge live.
 if wanted docs && [ -f docs/README.md ]; then
-  docs_check=${FORGE_DOCS_CHECK:-}
+  docs_check=""
+  for c in "$root/tools/docs/check.py" "$root/scripts/docs-check/check.py"; do
+    if [ -f "$c" ]; then docs_check=$c; break; fi
+  done
   if [ -z "$docs_check" ]; then
-    for c in "$root/tools/docs/check.py" "$main_checkout/../forge/tools/docs/check.py"; do
-      if [ -f "$c" ]; then docs_check=$c; break; fi
-    done
-  fi
-  if [ -z "$docs_check" ]; then
-    note docs "forge's tools/docs/check.py isn't beside this repo"
+    printf 'FAIL  %-9s %s\n' docs "no docs check here: take the latest kit release (scripts/docs-check/, docs/guides/claude-config.md in forge, \"Releases\")"
+    failed="$failed docs"
   elif [ "$CHECK_MODE" = staged ]; then
-    run docs "forge docs check, staged" python3 "$docs_check" "$root" --staged
+    run docs "docs check, staged" python3 "$docs_check" "$root" --staged
   elif [ "$base" != HEAD ]; then
-    run docs "forge docs check" python3 "$docs_check" "$root" --since "$base"
+    run docs "docs check" python3 "$docs_check" "$root" --since "$base"
   else
-    run docs "forge docs check" python3 "$docs_check" "$root"
+    run docs "docs check" python3 "$docs_check" "$root"
+  fi
+fi
+
+# kit: each file .claude/kit.json lists is there with its mode and blob, and settings.json's hooks
+# are the release's block (D-66). With --staged it reads what's staged. A repo the first release
+# hasn't reached has no kit.json yet, which is a note, not a failure.
+kit_matches() {
+  local pin=.claude/kit.json settings=.claude/settings.json path mode blob got bad=0 staged
+  # With --staged, the pin and the settings are read as staged too.
+  if [ "$CHECK_MODE" = staged ]; then
+    pin="$work/kit.json" settings="$work/settings.json"
+    git show :.claude/kit.json > "$pin" 2>/dev/null || : > "$pin"
+    git show :.claude/settings.json > "$settings" 2>/dev/null || : > "$settings"
+  fi
+  jq -e '.files | type == "object"' "$pin" >/dev/null 2>&1 || { echo ".claude/kit.json: error: doesn't parse, or has no files"; return 1; }
+  while IFS=$'\t' read -r path mode blob; do
+    if [ "$CHECK_MODE" = staged ]; then
+      staged=$(git ls-files -s -- "$path")
+      got="${staged%% *} $(awk '{print $2}' <<<"$staged")"
+    elif [ -L "$path" ] || [ ! -f "$path" ]; then
+      got=missing
+    else
+      got="100644 $(git hash-object --no-filters -- "$path")"
+      [ -x "$path" ] && got="100755 ${got#* }"
+    fi
+    if [ "$got" != "$mode $blob" ]; then
+      echo "$path: error: differs from kit $(jq -r .version "$pin") (want $mode $blob, have ${got:-missing})"
+      bad=1
+    fi
+  done < <(jq -r '.files | to_entries[] | [.key, .value.mode, .value.blob] | @tsv' "$pin")
+  if jq -e 'has("hooks")' "$pin" >/dev/null && ! jq -e --slurpfile k "$pin" '
+       .hooks as $h | all($k[0].hooks | keys[]; $h[.] == $k[0].hooks[.])' "$settings" >/dev/null 2>&1; then
+    echo ".claude/settings.json: error: its hooks differ from kit $(jq -r .version "$pin")"
+    bad=1
+  fi
+  [ "$bad" = 0 ] || echo "error: take these files from the kit release, never edit them here (docs/guides/claude-config.md in forge, \"Releases\")"
+  return $bad
+}
+if wanted kit; then
+  if [ ! -f .claude/kit.json ]; then
+    note kit "no .claude/kit.json yet; the first kit release brings it"
+  elif ! have jq; then
+    printf 'FAIL  %-9s %s\n' kit "jq isn't installed, and the kit check needs it"
+    failed="$failed kit"
+  else
+    run kit "copies match kit $(jq -r .version .claude/kit.json 2>/dev/null)" kit_matches
   fi
 fi
 
