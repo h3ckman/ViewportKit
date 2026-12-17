@@ -62,7 +62,7 @@ Every child has one, opened or found before it starts. In Forge repos, use the `
 - **Its working folder is its own worktree** (`cwd`, or its own worktree at start), so it never needs `cd` into another repo or worktree. **A brief never asks a child to work in a second worktree or repo.** That work gets its own session: Terminal-panel commands run outside the sandbox and ask Alex every time.
 - **Snapshot tests** (Alex, 2026-12-15):
   - A change re-records and confirms only the snapshots it touches. The Gallery filters with `GALLERY_SNAPSHOT_ONLY`; the app's suites use `-only-testing`. The full matrix runs in CI once the PR is ready, and nightly on `main`. Never run it twice locally.
-  - Skipping snapshot runs needs Alex's explicit OK, asked through the director with the PR and why. With his OK, the PR gets the `skip-snapshots` label: adding it stops for his approval (the settings fragment), and CI then runs the `Unit` plan instead of the full one. The PR body says what was skipped.
+  - Skipping snapshot runs needs Alex's explicit OK, asked through the director with the PR and why. With his OK, the PR gets the `skip-snapshots` label, and CI then runs the `Unit` plan instead of the full one. The PR body says what was skipped.
 - **Save it with the Write tool, never the shell,** to `~/.claude/briefs/<family>/<role>-<keyword>.md`: the sandbox refuses shell writes in `~/.claude` on purpose (Alex, 2026-12-16). Briefs stay there, local and never committed, so a full refresh or a replacement session gets the same brief.
 
 ## 6. Check it as the child would

@@ -7,10 +7,9 @@
 - **Before starting or briefing a session,** check `git worktree list` and each related worktree's `git status`:
   - uncommitted or unpushed work;
   - whether the branch is behind its base.
-- **Clean up after a merge:**
-  - Delete a merged local branch with `git branch -d`, which refuses unmerged work and runs without asking.
-  - `git worktree remove` and `git branch -D` ask Alex. Batch them: one clean-up per wave, one list of what goes.
-  - Never remove a worktree with uncommitted changes or unpushed commits without Alex's OK.
+- **A session cleans up after itself** (Alex, 2026-12-17): once its PR has merged and its parent says it's done, it deletes its own branch (`git branch -D`) and removes its own worktree (`git worktree remove`).
+  - `--force` only when everything uncommitted in it is a stale copy and nothing is unpushed, and it asks Alex first.
+  - Never another session's worktree, and never one with unpushed commits.
 
 ## Branches
 - **One branch per deliverable,** named for its Conventional Commits type: `feat/…`, `fix/…`, `docs/…`, `chore/…` (`guard-bash`). Name it before the first push.
@@ -29,7 +28,8 @@
 - **Draft while it changes** (`gh pr create --draft`). Run the tests locally, then:
   - mark it ready once: `gh pr ready N`;
   - set auto-merge: `gh pr merge N --auto --squash --match-head-commit <the SHA you reviewed>`.
-- **Merges are squash merges** (Alex, 2026-12-15): `gh pr merge N --auto --squash --match-head-commit <the SHA you reviewed>`. Every repo allows squash only, titled with the PR title, so the commit on `main` is "<PR title> (#N)" (`guard-bash`).
+- **Merges are squash merges** (Alex, 2026-12-15): `gh pr merge N --auto --squash --match-head-commit <the SHA you reviewed>`. `main` takes squash only, titled with the PR title, so the commit on `main` is "<PR title> (#N)" (`guard-bash`).
+  - Except `main` into an umbrella or integration branch (Alex, 2026-12-16): `gh pr merge N --repo <owner/repo> --merge --match-head-commit <SHA>`, so the branch records `main` as a parent.
 - **Never push just to see whether CI passes.** When CI fails for infrastructure reasons, re-run it instead of pushing again.
 - **Docs-only PRs** (only `.md` files and `docs/`) skip CI: run the local docs check, then `gh pr merge N --admin --squash` (`guard-bash` denies `--admin` for anything else).
 - **Every PR:**

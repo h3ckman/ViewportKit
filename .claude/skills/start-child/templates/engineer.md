@@ -25,7 +25,7 @@ Done means every box is ticked, or named in your report as not done.
 - First thing: `git fetch origin {{base branch}}`, then `git switch --no-track -c {{branch}} origin/{{base branch}}`.
 - Already there: {{inherited: commits, uncommitted or unpushed work, or "nothing"}}.
 - Push with `git push origin HEAD:refs/heads/{{branch}}`, then check it with `git ls-remote --heads origin {{branch}}`.
-- Read git config without `git config`, which always asks Alex: `git rev-parse --git-path hooks`, or Read on `config` in the folder `git rev-parse --git-common-dir` prints (in a worktree, `.git` is a file).
+- Read git config with `git config --get <key>` or `git config --list`. `guard-bash` refuses writes to any key but a short list (`user.name`, `pull.rebase`, `branch.<name>.merge` and the like): ask Alex to set any other.
 - PR: {{"open a draft PR into <base>, with its release note" or "none: your parent merges your branch into <branch>"}}.
 - Tracking: {{issue}}. Commit messages end with `Refs {{issue}}`.
 

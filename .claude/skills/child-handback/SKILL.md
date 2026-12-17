@@ -83,8 +83,7 @@ A child's report is a claim. This checks it, by what the child's role hands back
 - Tick the plan and the roadmap, and add a note to the umbrella issue.
 - Retarget or update branches stacked on it.
 - **Keep every child open,** finished ones included, until the director says it's OK to archive, and archive only then. A manager asks the director; the director asks Alex when he hasn't said. Auto-archive still archives a session as soon as its own PR merges.
-- Delete its merged local branch with `git branch -d`.
-- Put its worktree on the wave's clean-up list. `git worktree remove` asks Alex, so it's done once per wave. Never remove one that holds uncommitted or unpushed work.
+- Tell the child it's done: it deletes its own branch and removes its own worktree (`worktrees-branches-prs.md`, "A session cleans up after itself"). Check that it did. Never remove a child's worktree yourself.
 - Check the next nightly or full run on `main`.
 
 ## 6. Stuck, failing or drifting
