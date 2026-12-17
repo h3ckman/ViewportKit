@@ -26,17 +26,13 @@ Your role, which decides your lane, is your brief's "Your role" line. With no br
 - **Hooks:** a denial is the rule speaking. Follow its reason and never reword a command to get past it (forge `docs/guides/claude-config.md`).
 
 ## Splitting the work
-Any role may split work whose pieces are truly separate (Alex, 2026-12-16): a **subagent** for a bounded piece that comes back this turn; a **sub-session** for a deliverable that outlives it.
-- Each piece gets its own files, its own brief and a way to check it; never split what is built or tested together.
-- The parent checks its helpers' results before reporting up.
-- Helpers inherit these rules and the parent's limits. A sub-session is titled by the naming rule; helper scripts follow `sandbox-and-commands.md` (in the worktree's `scripts/`, run as `./scripts/<name>.sh`, throwaway ones deleted before committing).
-- A sub-session starts only on a turn the user began; otherwise propose a card.
+Any role may split work whose pieces are truly separate (Alex, 2026-12-16): a **subagent** for a bounded piece that comes back this turn; a **sub-session** for a deliverable that outlives it. The parent checks its helpers' results before reporting up, and a sub-session starts only on a turn the user began. How: `start-child`.
 
 ## Limits
-Per family (Alex, 2026-12-16):
-- 12 live sessions, the director and idle ones included;
+Per family (Alex, 2026-12-16), counted as `start-child` step 1 says:
+- 12 live sessions;
 - three levels below the director;
-- per session, 4 children working or waiting for input (idle or unread ones don't count) and 6 subagents;
-- 2 sessions building at once (Xcode, Swift, Rust), with 20 GB free.
+- per session, 4 children working or waiting for input, and 6 subagents;
+- 2 sessions building at once, with 20 GB free.
 
-Need more? Ask your parent; the director asks Alex. CI, Alex's reviews and the disk are the bottleneck, not the number of sessions.
+Need more? Ask your parent; the director asks Alex.
