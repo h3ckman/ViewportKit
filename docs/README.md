@@ -1,8 +1,20 @@
-# ViewportKit docs
+# Docs
 
-Layout as in every Forge repo (forge D-46): kept-current docs here, plans in `plans/` with a status line (finished ones move to `plans/done/`). No session log (forge D-46).
+A map of ViewportKit's docs. The plan for every Forge repo and the decisions (D-nn) live in [forge](https://github.com/h3ckman/forge/blob/main/docs/README.md); the doc rules are forge's [shared ones](https://github.com/h3ckman/forge/blob/main/docs/conventions/docs.md), and the repo's rules are in [`../CONVENTIONS.md`](../CONVENTIONS.md).
 
-- [`plans/first-version.md`](plans/first-version.md): the first version, its products, the interaction rules, Android later (in progress)
-- [`decisions.md`](decisions.md): this repo's decisions
-- [`roadmap.md`](roadmap.md): what's next
-- [`spec.md`](spec.md): the interaction rules and camera numbers, with test vectors in `spec/vectors`, shared with a future Kotlin implementation
+## Where to start
+
+| To find | Read |
+|---|---|
+| How to build and test, and how agents work here | [`../AGENTS.md`](../AGENTS.md) |
+| The rules | [`../CONVENTIONS.md`](../CONVENTIONS.md) |
+| The interaction rules and camera numbers, with test vectors in `spec/vectors`, shared with a future Kotlin implementation | [`spec.md`](spec.md) |
+| This repo's decisions (`VK-n`) | [`decisions.md`](decisions.md) |
+| What's in progress | [`plans/first-version.md`](plans/first-version.md): the first version, its products, the interaction rules, Android later |
+| What's next | [`roadmap.md`](roadmap.md); the cross-repo gates are in forge's roadmap |
+
+## Folders
+
+| Folder | Holds |
+|---|---|
+| `plans/` | Plans in progress; finished ones move to `plans/done/` |
