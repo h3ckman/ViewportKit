@@ -1,6 +1,6 @@
 # Plan: ViewportKit's first version ([h3ckman/ViewportKit#1](https://github.com/h3ckman/ViewportKit/issues/1))
 
-**Status:** in progress (started 2026-12-11) · **Updated:** 2026-12-11
+**Status:** in progress (started 2026-12-11) · **Updated:** 2026-12-17 (0.1.0 and 0.2.0 released)
 
 **Goal:** a standalone, open 3D viewport that anyone can drop into an iPhone, iPad or Mac app to open a common 3D file and navigate it well, and that Forge's every 3D view is built on (forge D-52): the Workspace plate, SlicerKit's G-code preview, Quick Look previews, the AR view, later risk heatmaps and print simulation.
 
@@ -44,8 +44,8 @@ Not shared code by default, a shared spec: `docs/spec.md` holds the interaction 
 | 5b | Sample app (*Viewing 3D models on iPhone and iPad*, `Examples/ViewingModels`): open a file, navigate, select, arrange, share | ViewportKit#1, #7 | done (2026-12-11); runs on the iPhone and iPad simulators, and CI runs its UI tests on both; not yet tried on a device |
 | 5c | Snapshots and thumbnails as images (Quick Look, file lists, sharing) | ViewportKit#1 | done (2026-12-11, VK-10) |
 | 5d | USDZ export for AR Quick Look | ViewportKit#1 | done (2026-12-11, VK-10; passes `usdchecker --arkit`) |
-| 5e | First binary release of the readers (Alex approves); then the Swift readers are removed | ViewportKit#1 | not started |
-| 6 | First release 0.1.0 (Alex approves) | ViewportKit#1 | not started |
+| 5e | First binary release of the readers (Alex approves); then the Swift readers are removed | ViewportKit#1 | in progress: the binaries shipped in 0.1.0 (2026-12-11); the Swift readers are still in `ViewportKitFormats` |
+| 6 | First release 0.1.0 (Alex approves) | ViewportKit#1 | done (2026-12-11; 0.2.0 on 2026-12-12) |
 | 7 | SlicerKit's G-code preview and forge-ios's canvas, Quick Look and AR adopt it (forge `docs/plans/shared-viewport.md`) | SlicerKit#36 | not started |
 
 ## Before a release
