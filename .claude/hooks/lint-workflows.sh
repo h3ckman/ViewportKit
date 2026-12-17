@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: MPL-2.0
-# Claude Code PostToolUse hook for Edit|Write (h3ckman/forge#128), installed at
-# ~/.claude/hooks/lint-workflows.sh by tools/claude/install.sh.
+# Claude Code PostToolUse hook for Edit|Write (h3ckman/forge#128), each Forge repo's
+# .claude/hooks/lint-workflows.sh.
 # After Claude edits a GitHub Actions workflow, runs actionlint on it and hands any problems
 # straight back to Claude. Does nothing for other files or when actionlint isn't installed.
 # A workflow changed through the shell isn't seen here; scripts/check.sh lints those.

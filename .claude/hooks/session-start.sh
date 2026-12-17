@@ -1,25 +1,28 @@
 #!/bin/bash
 # SPDX-License-Identifier: MPL-2.0
-# Claude Code SessionStart hook (h3ckman/forge#128, plan docs/plans/claude-config.md decision 6),
-# installed at ~/.claude/hooks/session-start.sh by tools/claude/install.sh.
+# Claude Code SessionStart hook (h3ckman/forge#128; guide docs/guides/claude-config.md). Each
+# Forge repo carries it in .claude/hooks/session-start.sh, a copy of forge's tools/claude/hooks/.
 #
 # It delays the session's start, so it stays fast, and what it prints reaches Claude as
 # context, so each warning is one line that says what to do. It only reads the repo's files:
 # nothing from a repo runs here, so a session can't change what runs when the next one starts.
 #
-# On this Mac: a warning when the disk has under 25 GB free (guard-bash stops builds at 20).
+# On this Mac:
+#   - a warning when the disk has under 25 GB free (guard-bash stops builds at 20);
+#   - guard-bash (D-65): a warning when the installed script is missing or not executable, or
+#     differs from the one install.sh recorded in ~/.claude/kit-install.json.
 # In h3ckman repos:
 #   - sets core.hooksPath to .githooks where the repo has that folder and nothing is set;
 #   - fetches origin in the background, with git hooks off;
-#   - in a new worktree, copies the gitignored files that .worktreeinclude lists from the main
-#     checkout when they're missing;
-#   - says when ~/.claude differs from forge's tools/claude (origin/main), so Alex reinstalls;
+#   - says when the main checkout's kit copies differ from its pin, .claude/kit.json (D-66), and
+#     in one line when a kit repo has no pin yet;
 #   - iOS (a .xcodeproj at the root): warns when the simulator named in scripts/check.repo.sh
-#     isn't there, or the Metal toolchain the repo's shaders need is missing;
+#     isn't there, or the Metal toolchain the repo's shaders need can't compile;
 #   - Rust: warns when a rust-toolchain.toml's toolchain isn't installed;
 #   - Android (a gradlew at the root): warns when there's no JDK or Android SDK.
+# Claude Code copies .worktreeinclude's files into the worktrees it creates, so this doesn't.
 # Tests: tools/claude/test.sh. These variables are for them: CLAUDE_SESSION_START_MIN_FREE_GB,
-# CLAUDE_SESSION_START_NO_FETCH=1, CLAUDE_CONFIG_FORGE (forge's folder).
+# CLAUDE_SESSION_START_NO_FETCH=1.
 set -u
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
 
@@ -41,6 +44,22 @@ if [ -n "$free_kb" ] && [ "$free_kb" -lt $((min_free_gb * 1024 * 1024)) ]; then
   warn "Disk: only $((free_kb / 1024 / 1024)) GB free; guard-bash refuses builds under 20 GB. Tell the director, which archives merged worktrees; don't delete anything yourself."
 fi
 
+# guard-bash, which runs for every Bash command in every folder (D-65): install.sh records where
+# it put it and its blob. Without the script, every command is refused.
+record="$HOME/.claude/kit-install.json"
+if [ -f "$record" ]; then
+  g=$(jq -r '.guard.path // empty' "$record" 2>/dev/null)
+  want=$(jq -r '.guard.blob // empty' "$record" 2>/dev/null)
+  release=$(jq -r 'if .version then "kit-v\(.version)" else "a checkout" end' "$record" 2>/dev/null)
+  if [ -z "$g" ] || [ ! -f "$g" ] || [ ! -x "$g" ]; then
+    warn "guard-bash: the script install.sh recorded (${g:-none}) is missing or not executable, so every Bash command is refused. Tell Alex: tools/claude/install.sh --check, then install it again."
+  elif [ "$(git hash-object --no-filters "$g" 2>/dev/null)" != "$want" ]; then
+    warn "guard-bash: $g differs from the one install.sh put there ($release); something replaced it. Tell Alex: tools/claude/install.sh --check."
+  fi
+elif [ ! -x "$HOME/.claude/hooks/guard-bash.sh" ] && [ ! -x "${CLAUDE_MANAGED_DIR:-/Library/Application Support/ClaudeCode}/hooks/guard-bash.sh" ]; then
+  warn "guard-bash isn't installed for this user (D-65). Tell Alex: tools/claude/install.sh --release <the latest kit-v tag>."
+fi
+
 root=$(git rev-parse --show-toplevel 2>/dev/null) || finish
 git -C "$root" remote get-url origin 2>/dev/null | grep -qE 'github\.com[:/]h3ckman/' || finish
 cd "$root" || finish
@@ -58,65 +77,49 @@ if [ "${CLAUDE_SESSION_START_NO_FETCH:-}" != 1 ]; then
   ( git -c core.hooksPath=/dev/null -c gc.auto=0 -c maintenance.auto=false fetch --quiet origin </dev/null >/dev/null 2>&1 & )
 fi
 
-# New worktrees: the gitignored files .worktreeinclude lists (gitignore patterns, without
-# negation or **), copied from the main checkout when they're missing here.
-if [ "$root" != "$main" ] && [ -f .worktreeinclude ]; then
-  copied=()
-  while IFS= read -r pattern || [ -n "$pattern" ]; do
-    pattern=${pattern%%#*}
-    pattern=$(printf '%s' "$pattern" | sed -e 's/[[:space:]]*$//' -e 's/^[[:space:]]*//' -e 's#^/##')
-    case "$pattern" in ""|!*|*..*|*'**'*) continue ;; esac
-    # The pattern's glob expands, but a space in it doesn't split it.
-    old_ifs=$IFS
-    IFS=$'\n'
-    for src in "$main"/$pattern; do
-      [ -f "$src" ] || continue
-      rel=${src#"$main"/}
-      [ -e "$rel" ] && continue
-      git -C "$main" check-ignore -q -- "$rel" || continue
-      mkdir -p "$(dirname "$rel")" && cp -p "$src" "$rel" && copied+=("$rel")
-    done
-    IFS=$old_ifs
-  done < .worktreeinclude
-  [ ${#copied[@]} -gt 0 ] && warn "Copied from the main checkout (.worktreeinclude): ${copied[*]}."
-fi
-
-# Drift between ~/.claude and forge's tools/claude on origin/main: the hooks, the rules, the
-# agents, the skills, and every entry of the settings fragment.
-forge=${CLAUDE_CONFIG_FORGE:-}
-if [ -z "$forge" ]; then
-  case "$(git remote get-url origin)" in
-    *h3ckman/forge.git|*h3ckman/forge) forge=$main ;;
-    *) forge="$main/../forge" ;;
-  esac
-fi
-if [ -d "$forge" ] && git -C "$forge" rev-parse -q --verify origin/main:tools/claude/hooks >/dev/null 2>&1; then
+# The pin (D-66): the main checkout, which sessions load hooks, agents and skills from, holds the
+# files its .claude/kit.json lists, by mode and blob, and settings.json the release's hooks block.
+# One git call for every file.
+name=$(basename "$(git remote get-url origin)" .git)
+case "$name" in
+  forge|forge-ios|forge-android|SlicerKit|ViewportKit|forge-business|OrcaCore) has_kit=1 ;;
+  *) has_kit=0 ;;
+esac
+pin="$main/.claude/kit.json"
+if [ "$has_kit" = 1 ] && [ ! -f "$pin" ]; then
+  warn "Kit: $name has no .claude/kit.json yet, so its kit copies aren't pinned; the first kit release brings it (h3ckman/forge#220)."
+elif [ "$has_kit" = 1 ]; then
   drift=()
-  while IFS= read -r path; do
-    rel=${path#tools/claude/}
-    case "$rel" in
-      hooks/*|rules/*|agents/*|skills/*) ;;
-      *) continue ;;
-    esac
-    if ! git -C "$forge" show "origin/main:$path" 2>/dev/null | cmp -s - "$HOME/.claude/$rel"; then
-      drift+=("$rel")
-    fi
-  done < <(git -C "$forge" ls-tree -r --name-only origin/main -- tools/claude/hooks tools/claude/rules tools/claude/agents tools/claude/skills)
-  fragment=$(git -C "$forge" show origin/main:tools/claude/settings-fragment.json 2>/dev/null)
-  if [ -n "$fragment" ]; then
-    missing=$(jq -r --argjson f "$fragment" '
-      . as $s
-      | ([["permissions","allow"], ["permissions","ask"], ["permissions","deny"],
-          ["sandbox","filesystem","denyWrite"], ["sandbox","excludedCommands"]][]
-         | . as $p
-         | select(((($f | getpath($p)) // []) - (($s | getpath($p)) // [])) | length > 0)
-         | join(".")),
-        ($f.hooks // {} | keys[] | select($f.hooks[.] != ($s.hooks[.] // null)) | "hooks." + .)
-      ' "$HOME/.claude/settings.json" 2>/dev/null) || missing="settings.json"
-    while IFS= read -r m; do [ -n "$m" ] && drift+=("$m"); done <<<"$missing"
+  rels=()
+  shas=()
+  if ! jq -e '.files | type == "object"' "$pin" >/dev/null 2>&1; then
+    drift+=(".claude/kit.json")
+  else
+    while IFS=$'\t' read -r rel mode sha; do
+      copy="$main/$rel"
+      if [ -L "$copy" ] || [ ! -f "$copy" ] || { [ "$mode" = 100755 ] && [ ! -x "$copy" ]; } || { [ "$mode" != 100755 ] && [ -x "$copy" ]; }; then
+        drift+=("$rel")
+      else
+        rels+=("$rel")
+        shas+=("$sha")
+      fi
+    done < <(jq -r '.files | to_entries[] | [.key, .value.mode, .value.blob] | @tsv' "$pin")
+  fi
+  if [ ${#rels[@]} -gt 0 ]; then
+    i=0
+    while IFS= read -r got; do
+      [ "$got" = "${shas[$i]}" ] || drift+=("${rels[$i]}")
+      i=$((i + 1))
+    done < <(for rel in "${rels[@]}"; do printf '%s\n' "$main/$rel"; done | git hash-object --no-filters --stdin-paths 2>/dev/null)
+    # hash-object stops at a file it can't read: what it didn't hash counts as differing.
+    while [ "$i" -lt ${#rels[@]} ]; do drift+=("${rels[$i]}"); i=$((i + 1)); done
+  fi
+  if jq -e 'has("hooks")' "$pin" >/dev/null 2>&1 \
+     && ! jq -e --slurpfile k "$pin" '.hooks as $h | all($k[0].hooks | keys[]; $h[.] == $k[0].hooks[.])' "$main/.claude/settings.json" >/dev/null 2>&1; then
+    drift+=("settings.json hooks")
   fi
   if [ ${#drift[@]} -gt 0 ]; then
-    warn "Claude Code config: ~/.claude differs from forge's tools/claude on origin/main (${drift[*]}). Tell Alex to run: cd ~/Development/forge && git pull && ./tools/claude/install.sh"
+    warn "Kit: $name's main checkout differs from its pin, kit $(jq -r '.version // "?"' "$pin" 2>/dev/null) (${drift[*]}). If it's behind origin, pull it; otherwise tell the director: these files come only from a kit release."
   fi
 fi
 
@@ -128,9 +131,20 @@ if ls -d ./*.xcodeproj >/dev/null 2>&1 && command -v xcrun >/dev/null 2>&1; then
       warn "iOS: the simulator \"$sim\" that scripts/check.repo.sh builds for isn't installed. Create it with xcrun simctl create \"$sim\" \"$sim\", or tell Alex its runtime is missing."
     fi
   fi
-  # A stale xcrun cache can hide a toolchain that's installed, so it's cleared first.
-  if [ -n "$(git ls-files -- '*.metal' | head -1)" ] && { xcrun --kill-cache >/dev/null 2>&1; ! xcrun metal -v >/dev/null 2>&1; }; then
-    warn "iOS: the Metal toolchain is missing, so the shaders won't build. Ask Alex to run xcodebuild -downloadComponent MetalToolchain."
+  # The same one-line compile as forge-ios's scripts/check.repo.sh: xcrun metal --version can
+  # succeed while compiling fails. A stale xcrun cache can hide a toolchain that's installed, so
+  # it's cleared first.
+  metal_compiles() {
+    local dir rc
+    dir=$(mktemp -d "${TMPDIR:-/tmp}/session-start-metal.XXXXXX") || return 1
+    printf 'kernel void probe() {}\n' > "$dir/probe.metal"
+    xcrun -sdk iphonesimulator metal -c "$dir/probe.metal" -o "$dir/probe.air" >/dev/null 2>&1
+    rc=$?
+    rm -rf "$dir"
+    return $rc
+  }
+  if [ -n "$(git ls-files -- '*.metal' | head -1)" ] && { xcrun --kill-cache >/dev/null 2>&1; ! metal_compiles; }; then
+    warn "iOS: the Metal toolchain can't compile, so the check skips the xcode build in the sandbox. Ask Alex to run xcodebuild -downloadComponent MetalToolchain."
   fi
 fi
 

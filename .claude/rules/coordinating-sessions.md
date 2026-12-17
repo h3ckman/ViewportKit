@@ -30,7 +30,7 @@ Any role may split work whose pieces are truly separate (Alex, 2026-12-16): a **
 
 ## Limits
 Per family (Alex, 2026-12-16), counted as `start-child` step 1 says:
-- 12 live sessions;
+- 15 live sessions;
 - three levels below the director;
 - per session, 4 children working or waiting for input, and 6 subagents;
 - 2 sessions building at once, with 20 GB free.

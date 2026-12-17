@@ -1,0 +1,179 @@
+{
+  "version": "1.0.0",
+  "commit": "ceb1a4a0acab99db195cf98747ec30d8c9dfa49f",
+  "files": {
+    "scripts/check.sh": {
+      "mode": "100755",
+      "blob": "e18abdde50b83844fea1181af1e192355223fb9e"
+    },
+    "scripts/docs-check/check.py": {
+      "mode": "100755",
+      "blob": "5448678b8acf80f29ea2daadfc321310b3e5fc56"
+    },
+    "scripts/docs-check/checks/__init__.py": {
+      "mode": "100644",
+      "blob": "03be7f998478e048be4f18c44dfc08ecc2dd8eb0"
+    },
+    "scripts/docs-check/checks/claude.py": {
+      "mode": "100644",
+      "blob": "d9302e20f5931d820601b598c191b34f777a441d"
+    },
+    "scripts/docs-check/checks/common.py": {
+      "mode": "100644",
+      "blob": "e3e21b1eb15836a2e846e5fd7b390496ae7a8475"
+    },
+    "scripts/docs-check/checks/config.py": {
+      "mode": "100644",
+      "blob": "eadd6f91bd9b293bc8468dc4fb230685e7c013eb"
+    },
+    "scripts/docs-check/checks/core.py": {
+      "mode": "100644",
+      "blob": "7326b764748b2efa5af8818af8d759ff3c0cfc60"
+    },
+    "scripts/docs-check/checks/frozen.py": {
+      "mode": "100644",
+      "blob": "e81e3c330635a87eac6de00b37809bad8fd0dc19"
+    },
+    "scripts/docs-check/checks/layout.py": {
+      "mode": "100644",
+      "blob": "211591f89fb8e959a47f88b0a1e4a656145f5e06"
+    },
+    "scripts/docs-check/checks/naming.py": {
+      "mode": "100644",
+      "blob": "a0b357b71d1b6a298517a3dca48c2db7e218e5ab"
+    },
+    "scripts/docs-check/checks/paths.py": {
+      "mode": "100644",
+      "blob": "4ef88616e9b3c3121642f10ed7946f09bff1e9b3"
+    },
+    "scripts/docs-check/checks/rulebooks.py": {
+      "mode": "100644",
+      "blob": "d8f2bb1ac7571c6512b6b525ef3589decab87d3a"
+    },
+    ".claude/rules/coordinating-sessions.md": {
+      "mode": "100644",
+      "blob": "aa001a05b7a898f64fafd8232d7d3deb5375125b"
+    },
+    ".claude/rules/plan-and-docs-passes.md": {
+      "mode": "100644",
+      "blob": "70b69b32557f9cbc593c1f8271ad0683fcd77c34"
+    },
+    ".claude/rules/sandbox-and-commands.md": {
+      "mode": "100644",
+      "blob": "9d08275aa187d09d5ef505cca256682d3ba9e80f"
+    },
+    ".claude/rules/worktrees-branches-prs.md": {
+      "mode": "100644",
+      "blob": "c410de32650e2b85ca5bc8425bf404ca9fa103ef"
+    },
+    ".claude/agents/architect.md": {
+      "mode": "100644",
+      "blob": "a92fc2b6f914f65875a523438e3c107502e3364d"
+    },
+    ".claude/agents/engineer.md": {
+      "mode": "100644",
+      "blob": "073b34f8aa19eeff281d97aafa34bd1017460e20"
+    },
+    ".claude/agents/researcher.md": {
+      "mode": "100644",
+      "blob": "888dc6e1e58df51411d68c6b9e8d0ed55e5eaf1c"
+    },
+    ".claude/agents/reviewer.md": {
+      "mode": "100644",
+      "blob": "3beb69adcea761abe3e6f371887177ef3221ad8b"
+    },
+    ".claude/agents/verifier.md": {
+      "mode": "100644",
+      "blob": "5e43122f9075aca0906ee172b341501f5b0f1fb4"
+    },
+    ".claude/hooks/agent-guard.sh": {
+      "mode": "100755",
+      "blob": "582c072302f6fc1af5acba20c3e01bc8b8699aa2"
+    },
+    ".claude/hooks/check-before-stop.sh": {
+      "mode": "100755",
+      "blob": "046adc41be1de69451e2e77edd0f29e4e2818337"
+    },
+    ".claude/hooks/lint-workflows.sh": {
+      "mode": "100755",
+      "blob": "1ce46d39ac2b9c739b00766a0bf8e1f93b980a35"
+    },
+    ".claude/hooks/session-start.sh": {
+      "mode": "100755",
+      "blob": "6c356b9124cca4132cf3c96b08a609399f01d783"
+    },
+    ".claude/skills/start-child/SKILL.md": {
+      "mode": "100644",
+      "blob": "837a6698fddde5c233d8bd7d6908eee31ba74094"
+    },
+    ".claude/skills/start-child/templates/architect.md": {
+      "mode": "100644",
+      "blob": "7364870da06b93a8724ae300d3723975799e9485"
+    },
+    ".claude/skills/start-child/templates/engineer.md": {
+      "mode": "100644",
+      "blob": "a11a0e873dc21c42be00070f7608805f80fee68a"
+    },
+    ".claude/skills/start-child/templates/manager.md": {
+      "mode": "100644",
+      "blob": "360ac380868370d983de497b2081a69fd6336317"
+    },
+    ".claude/skills/start-child/templates/researcher.md": {
+      "mode": "100644",
+      "blob": "bf9ee17b87e039f45c0bc06a968a2087374d7b07"
+    },
+    ".claude/skills/start-child/templates/reviewer.md": {
+      "mode": "100644",
+      "blob": "b9bb693cddb10a1364b991b29e82c021c252ce6a"
+    },
+    ".claude/skills/start-child/templates/verifier.md": {
+      "mode": "100644",
+      "blob": "d0c6094c7a7ee1b77e447a434b722858044b94f3"
+    },
+    ".claude/skills/child-handback/SKILL.md": {
+      "mode": "100644",
+      "blob": "2752b113883d95cccc7d8b73dba59327aa4fa58d"
+    },
+    ".claude/skills/track-work/SKILL.md": {
+      "mode": "100644",
+      "blob": "77db5d26ebddc0647b237b9e0664957a561f4271"
+    }
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.sh\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/lint-workflows.sh\"",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/check-before-stop.sh\"",
+            "timeout": 900,
+            "statusMessage": "Running the repo's checks before finishing"
+          }
+        ]
+      }
+    ]
+  }
+}

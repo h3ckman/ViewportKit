@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: MPL-2.0
-# Claude Code Stop hook (h3ckman/forge#128), installed at ~/.claude/hooks/check-before-stop.sh
-# by tools/claude/install.sh: before a session finishes, run the repo's check, scripts/check.sh.
+# Claude Code Stop hook (h3ckman/forge#128), each Forge repo's .claude/hooks/check-before-stop.sh:
+# before a session finishes, run the repo's check, scripts/check.sh.
 #
 # It does nothing unless all of these hold:
 #   - the session isn't in plan mode
