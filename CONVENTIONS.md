@@ -17,7 +17,7 @@ SlicerKit's [kit conventions](https://github.com/h3ckman/SlicerKit/blob/main/doc
 **Check:** Review; DocC builds without warnings.
 
 ### 3. Apple first
-Use the platform's own gestures, materials and accessibility; write our own only where they can't keep the rules (Z-up, fitted home view, Pencil plus fingers, identical behaviour across renderers), and record why in [`docs/decisions.md`](docs/decisions.md).
+Use the platform's own gestures, materials and accessibility; write our own only where they can't keep the rules (Z-up, fitted home view, Pencil plus fingers, identical behavior across renderers), and record why in [`docs/decisions.md`](docs/decisions.md).
 **Check:** Review.
 
 ### 4. Same rules on Android later
@@ -30,7 +30,7 @@ They're pure logic and run on Linux in CI: write the test first.
 
 ## Licensing and hygiene
 
-### 6. SPDX lines and licences
+### 6. SPDX lines and licenses
 MPL-2.0; every source file starts with its SPDX line. Dependencies are Apple frameworks only, unless a decision says otherwise; check every new dependency, snippet or asset against forge D-23 before it lands.
 **Check:** Review.
 

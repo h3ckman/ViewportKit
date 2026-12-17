@@ -14,7 +14,7 @@ One line each; the rule itself is in `CONVENTIONS.md`.
 - **Ask Alex first** before shipping an app to the public; library releases are routine (`CONV-11`).
 - **Never weaken a check.** `scripts/check.sh` and `.githooks/` come from forge; fix what they report.
 - **Nothing secret in git** (`CONV-7`).
-- **Licences:** an SPDX line first in every source file; Apple frameworks only unless a decision says otherwise; check against forge D-23 (`CONV-6`).
+- **Licenses:** an SPDX line first in every source file; Apple frameworks only unless a decision says otherwise; check against forge D-23 (`CONV-6`).
 - **No Claude attribution** in commits or pull requests (`CONV-9`).
 - **Test-first** for camera maths and gesture rules (`CONV-5`); the spec's test vectors are the contract for other implementations (`CONV-4`).
 - **Accessibility is part of done** (`CONV-14`).
