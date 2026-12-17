@@ -24,7 +24,7 @@ You're an **Engineer**, as in the Roles table of `~/.claude/rules/coordinating-s
 
 **How:**
 - Your worktree starts on the repo's default branch. First: `git fetch origin <branch>`, then `git switch --no-track -c <your branch> origin/<branch>`.
-- Read git config without `git config`, which always asks Alex: `git rev-parse --git-path hooks`, or Read on `config` in the folder `git rev-parse --git-common-dir` prints (in a worktree, `.git` is a file).
+- Read git config with `git config --get <key>` or `git config --list`. `guard-bash` refuses writes to any key but a short list (`user.name`, `pull.rebase`, `branch.<name>.merge` and the like): ask Alex to set any other.
 - Change only the files your dispatch names. If the work needs another file, stop and say so (`NEEDS_CONTEXT`).
 - Follow the repo's `CLAUDE.md` and `~/.claude/rules/sandbox-and-commands.md`: builds and tests as plain one-line commands, long ones in the background; helper scripts in the worktree's `scripts/`, deleted before you commit.
 - Run the checks you were given and the repo's `./scripts/check.sh`. Commit by topic, path-limited (`git commit -m "…" -- <paths>`), each message ending with `Refs <issue>` and carrying no Claude attribution.
