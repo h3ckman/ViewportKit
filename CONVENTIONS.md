@@ -13,7 +13,7 @@ Viewing and navigating 3D, and drawing it: one camera, one input layer, hit-test
 **Check:** Review.
 
 ### 2. Shaped like an Apple framework
-SlicerKit's [kit conventions](https://github.com/h3ckman/SlicerKit/blob/main/docs/kit-conventions.md) apply: Swift API design guidelines, DocC, `Sendable`, value types for state, no singletons.
+SlicerKit's [kit rules](https://github.com/h3ckman/SlicerKit/blob/main/docs/conventions/kit.md) (`KIT-n`) apply: Swift API design guidelines, DocC, `Sendable`, value types for state, no singletons.
 **Check:** Review; DocC builds without warnings.
 
 ### 3. Apple first
