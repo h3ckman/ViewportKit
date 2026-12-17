@@ -1,0 +1,48 @@
+# Worktrees, branches and pull requests
+
+## Worktrees
+- **Main checkouts stay on `main`,** clean and up to date. Work happens in worktrees under `<repo>/.claude/worktrees/<name>`.
+- **Every session that writes gets its own worktree,** cut from the branch it continues. Read-only sessions may share a checkout.
+- **Continuing unfinished work:** point the session at the worktree that holds it, not at a fresh one, and say in the brief what's uncommitted there.
+- **Before starting or briefing a session,** check `git worktree list` and each related worktree's `git status`:
+  - uncommitted or unpushed work;
+  - whether the branch is behind its base.
+- **Clean up after a merge:**
+  - Delete a merged local branch with `git branch -d`, which refuses unmerged work and runs without asking.
+  - `git worktree remove` and `git branch -D` ask Alex. Batch them: one clean-up per wave, one list of what goes.
+  - Never remove a worktree with uncommitted changes or unpushed commits without Alex's OK.
+
+## Branches
+- **One branch per deliverable,** named for its Conventional Commits type: `feat/…`, `fix/…`, `docs/…`, `chore/…` (`guard-bash`). Name it before the first push.
+- **Session branches (`claude/…`) are scratch.**
+  - Push to the deliverable's branch explicitly: `git push origin HEAD:refs/heads/feat/x` (`guard-bash`). Then check that the PR's head SHA matches `git rev-parse HEAD`.
+  - A helper's branch merges into the deliverable's branch, never into `main`.
+- **A wave works on one integration branch per repo** (Alex, 2026-12-15): the director or the effort's manager cuts it (`feat/<wave>`, such as `feat/phase-0c`), with the plan committed there. Each session cuts its own branch from it, and its PR targets the integration branch. The same session reviews and merges each one in.
+- **A project's waves land on one umbrella branch** before `main` (Alex, 2026-12-15): for the UI overhaul, `feat/ui-overhaul`. Each wave's integration branch merges into it through one PR, which runs CI once; the umbrella branch goes to `main` when Alex calls the project done.
+- **Never rename the branch of an open PR:** GitHub closes the PR.
+- **Stacking:** stack a branch on another only when it needs the other's unmerged work.
+  - When the base moves, merge it into the stack.
+  - Once the base merges, retarget the stacked PR to `main`.
+
+## Pull requests
+- **One PR per deliverable, and as few as possible.** Batch like work into one session and one PR: macOS CI is scarce and shared.
+- **Draft while it changes** (`gh pr create --draft`). Run the tests locally, then:
+  - mark it ready once: `gh pr ready N`;
+  - set auto-merge: `gh pr merge N --auto --squash --match-head-commit <the SHA you reviewed>`.
+- **Merges are squash merges** (Alex, 2026-12-15): `gh pr merge N --auto --squash --match-head-commit <the SHA you reviewed>`. Every repo allows squash only, titled with the PR title, so the commit on `main` is "<PR title> (#N)" (`guard-bash`).
+- **Never push just to see whether CI passes.** When CI fails for infrastructure reasons, re-run it instead of pushing again.
+- **Docs-only PRs** (only `.md` files and `docs/`) skip CI: run the local docs check, then `gh pr merge N --admin --squash` (`guard-bash` denies `--admin` for anything else).
+- **Every PR:**
+  - has a release note;
+  - references its issue;
+  - says how it was checked and what's not done;
+  - carries no Claude attribution.
+- **Reviews:** Alex reviews checkpoints and anything that changes what people see. The director or the effort's manager reviews everything else before it merges.
+- **Auto-fix:** once a child's PR is ready, the child turns on Auto-fix for it (`set_monitor`). Then CI failures, merge conflicts and review comments wake that child, not its parent.
+
+## Integration
+- **Worktrees don't prevent conflicts.** When several branches land close together, merge them in order, foundations first.
+- **Check the combined result, not each piece:**
+  - review the combined diff for duplicated helpers and clashing names;
+  - run the tests on it, not only on each branch.
+- **Keep `main` releasable.** After a wave merges, check the next nightly or full run on `main`, and fix a red one before starting new work.
