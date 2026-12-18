@@ -64,7 +64,8 @@ Every child has one, opened or found before it starts. In Forge repos, use the `
 - **Snapshot tests** (Alex, 2026-12-15):
   - A change re-records and confirms only the snapshots it touches. The Gallery filters with `GALLERY_SNAPSHOT_ONLY`; the app's suites use `-only-testing`. The full matrix runs in CI once the PR is ready, and nightly on `main`. Never run it twice locally.
   - Skipping snapshot runs needs Alex's explicit OK, asked through the director with the PR and why. With his OK, the PR gets the `skip-snapshots` label, and CI then runs the `Unit` plan instead of the full one. The PR body says what was skipped.
-- **Save it with the Write tool, never the shell,** to `~/.claude/briefs/<family>/<role>-<keyword>.md`: the sandbox refuses shell writes in `~/.claude` on purpose (Alex, 2026-12-16). Briefs stay there, local and never committed, so a full refresh or a replacement session gets the same brief.
+- **Save it with the Write tool, never the shell,** to `docs/briefs/<role>-<keyword>.md` in your own folder, whatever repo it is: your worktree's root, or the main checkout you run in (Alex, 2026-12-17: "why not have all sessions just use docs/briefs for whatever repo they're in?"). Alex's global git ignore (`~/.config/git/ignore`) lists the folder, so git ignores `<folder>/docs/briefs/` in every repo and a brief is never committed. Write only in your own folder; the child reads the brief from there by its full path.
+- **A brief lasts as long as your folder.** It's there for a full refresh or a replacement session while you run; the tracking issue keeps the summary after your worktree goes. Briefs already in `~/.claude/briefs/` stay there until the sessions reading them finish.
 
 ## 6. Check it as the child would
 The child can't ask what a brief meant, so test that it doesn't need to. Give a subagent (the `researcher` agent) only the brief's path, and ask it to read the brief as the child, unable to ask anything, and to list:
@@ -93,7 +94,7 @@ The defaults per role (Alex, 2026-12-16):
 ## 8. Start it, or propose a card
 **Only on a turn Alex began** (his own message, not a side-sessions event or another session's message), start it with `start_session`:
 - `initiation`: `"user_asked"`; `context`: `"fresh"`; `title`: the title; `name`: a short slug of it;
-- `prompt`: "Your brief is `~/.claude/briefs/<family>/<file>`. Read it first with the Read tool, then do what it says.", plus the start SHA and anything that changed since you wrote it;
+- `prompt`: "Your brief is `<your folder>/docs/briefs/<file>`. Read it first with the Read tool, then do what it says.", with your folder written out as its full path, plus the start SHA and anything that changed since you wrote it;
 - `background`: the effort in two sentences, the parent's name and id, and the issue;
 - `model` and `effort` from step 7;
 - `use_worktree`: `true` for a manager, an engineer, an architect and a verifier; a reviewer and a researcher share the checkout (`false`), and a reviewer reads at its SHA there without switching;
@@ -150,7 +151,7 @@ Any role may split its work (`coordinating-sessions.md`, "Splitting the work"); 
 - **A full refresh** is for a child whose context is large, or whose work keeps drifting from the rules:
   1. The child writes a hand-off note on its issue: what's done, the next step, the decisions it made (its Ruling lines), open questions, and the commit it pushed. It tells its parent and ends its turn.
   2. The parent clears the session (`clear_session`). The child keeps its row, name, worktree and mode.
-  3. The parent sends the brief again from `~/.claude/briefs/`, with "continue from the hand-off note on #N".
+  3. The parent sends the brief again from `<its folder>/docs/briefs/`, with "continue from the hand-off note on #N".
 
 ## How children report
 Every template asks for these, and `child-handback` checks them.

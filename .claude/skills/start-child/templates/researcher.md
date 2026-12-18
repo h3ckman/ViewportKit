@@ -31,4 +31,4 @@ You may hand a bounded sub-question to a `researcher` subagent. You own its answ
 - Where you had to narrow or read the question, say so as a Ruling line: `Ruling: what — why — cost if wrong`.
 
 ---
-This brief is `~/.claude/briefs/{{family}}/{{file}}`. If you edit it, use the Write or Edit tool, never the shell: the sandbox refuses shell writes in `~/.claude` on purpose.
+This brief is `{{parent folder}}/docs/briefs/{{file}}`, in your parent's own folder. If you edit it, use the Write or Edit tool, never the shell: it sits outside your worktree, where you run no shell commands.

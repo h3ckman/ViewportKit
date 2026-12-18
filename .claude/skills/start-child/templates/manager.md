@@ -55,4 +55,4 @@ To the director with `SendMessage` (`to` = `{{parent id}}`), in under 15 lines t
 - at the end: the PR at its reviewed SHA, the verifier's and reviewer's verdicts, what's not done, and the follow-ups as issues.
 
 ---
-This brief is `~/.claude/briefs/{{family}}/{{file}}`. If you edit it, use the Write or Edit tool, never the shell: the sandbox refuses shell writes in `~/.claude` on purpose.
+This brief is `{{parent folder}}/docs/briefs/{{file}}`, in your parent's own folder. If you edit it, use the Write or Edit tool, never the shell: it sits outside your worktree, where you run no shell commands.
