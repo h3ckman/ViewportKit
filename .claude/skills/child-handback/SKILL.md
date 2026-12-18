@@ -82,7 +82,7 @@ A child's report is a claim. This checks it, by what the child's role hands back
 - Close the issue with its outcome (Forge: `track.py close`).
 - Tick the plan and the roadmap, and add a note to the umbrella issue.
 - Retarget or update branches stacked on it.
-- **Keep every child open,** finished ones included, until the director says it's OK to archive, and archive only then. A manager asks the director; the director asks Alex when he hasn't said. Auto-archive still archives a session as soon as its own PR merges.
+- **Keep every child open,** finished ones included, until the director says it's OK to archive, and archive only then. A manager asks the director; the director asks Alex when he hasn't said. Auto-archive is off, so nothing archives a session but its parent.
 - Tell the child it's done: it deletes its own branch and removes its own worktree (`worktrees-branches-prs.md`, "A session cleans up after itself"). Check that it did. Never remove a child's worktree yourself.
 - Check the next nightly or full run on `main`.
 
@@ -92,9 +92,3 @@ A child's report is a claim. This checks it, by what the child's role hands back
 - **One clear cause:** steer it with one specific message.
 - **Otherwise:** stop it (`stop_session`) and start a fresh session (`start-child`). Its brief says what was tried, what failed and what's left in the worktree.
 - **Never run the same work in two sessions.**
-
-## Auto-archive
-Alex keeps "auto-archive after PR merge" on: the app archives a session as soon as its PR merges, and messages to an archived session aren't delivered. Otherwise a child stays open until the director says it's OK to archive it (step 5).
-- **A child with work after its merge** is told so in its brief. Before it merges, it sends its parent its report and what comes next, so nothing it knows is lost when it's archived.
-- **The parent unarchives it** (`unarchive_session`) when it has more to do, then sends the next step. A message that comes back "archived" means exactly this: unarchive, then send it again.
-- **A child that starts sessions of its own** tells them the same, since each one is archived when its own PR merges.

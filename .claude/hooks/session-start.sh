@@ -7,6 +7,9 @@
 # context, so each warning is one line that says what to do. It only reads the repo's files:
 # nothing from a repo runs here, so a session can't change what runs when the next one starts.
 #
+# After a compaction (source "compact"; it's registered without a matcher, so it fires then too)
+# it skips everything below and says one line: re-read the brief and the issue's latest note.
+#
 # On this Mac:
 #   - a warning when the disk has under 25 GB free (guard-bash stops builds at 20);
 #   - guard-bash (D-65): a warning when the installed script is missing or not executable, or
@@ -28,8 +31,6 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
 
 min_free_gb=${CLAUDE_SESSION_START_MIN_FREE_GB:-25}
 input=$(cat)
-cwd=$(jq -r '.cwd // empty' <<<"$input" 2>/dev/null)
-[ -n "$cwd" ] && cd "$cwd" 2>/dev/null || cd "$HOME" || exit 0
 
 warnings=()
 warn() { warnings+=("$1"); }
@@ -38,6 +39,15 @@ finish() {
   printf '%s\n' "${warnings[@]}" | jq -Rsc '{hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: rtrimstr("\n")}}'
   exit 0
 }
+
+# What a session knew before a compaction is a summary now; its brief and issue hold the details.
+if [ "$(jq -r '.source // empty' <<<"$input" 2>/dev/null)" = compact ]; then
+  warn "Context was compacted: re-read your brief (its path is in your first message) and your issue's latest note before the next step."
+  finish
+fi
+
+cwd=$(jq -r '.cwd // empty' <<<"$input" 2>/dev/null)
+[ -n "$cwd" ] && cd "$cwd" 2>/dev/null || cd "$HOME" || exit 0
 
 free_kb=$(df -k . 2>/dev/null | awk 'NR==2 {print $4}')
 if [ -n "$free_kb" ] && [ "$free_kb" -lt $((min_free_gb * 1024 * 1024)) ]; then

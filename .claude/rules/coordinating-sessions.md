@@ -22,7 +22,7 @@ Your role, which decides your lane, is your brief's "Your role" line. With no br
 - **Your brief is your scope.** One writer per file, one session per repo; if the plan looks wrong, stop and ask.
 - **Permissions:** a child runs in its parent's mode, never does what was refused to its parent or Alex, and never edits CLAUDE.md, AGENTS.md or these rules: propose the change in your report.
 - **Refresh points:** at the end of each step (committed and pushed), check for a message from your parent before the next.
-- **Report** with a status word (`DONE`, `DONE_WITH_CONCERNS`, `BLOCKED`, `NEEDS_CONTEXT`) and link the work. Stay open after your turn: only the director says when to archive.
+- **Report** with a status word (`DONE`, `DONE_WITH_CONCERNS`, `BLOCKED`, `NEEDS_CONTEXT`) and link the work, one message per step (`start-child`). Stay open until the director's word.
 - **Hooks:** a denial is the rule speaking. Follow its reason and never reword a command to get past it (forge `docs/guides/claude-config.md`).
 
 ## Splitting the work
