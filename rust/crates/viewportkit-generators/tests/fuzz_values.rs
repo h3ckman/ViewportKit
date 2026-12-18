@@ -28,9 +28,10 @@ impl Rng {
 }
 
 fn random_value(rng: &mut Rng, spec: &SettingSpec) -> Value {
-    let lo = spec.minimum.unwrap_or(-1000.0);
-    let hi = spec.maximum.unwrap_or(1000.0);
-    match rng.below(10) {
+    let (min, max) = spec.effective_range();
+    let lo = min.unwrap_or(-1000.0).max(-1000.0);
+    let hi = max.unwrap_or(1000.0).min(1000.0);
+    match rng.below(20) {
         // Something of the wrong type.
         0 => [
             json!(null),
@@ -46,7 +47,7 @@ fn random_value(rng: &mut Rng, spec: &SettingSpec) -> Value {
         2 => json!(hi + rng.unit() * 0.01 + 1e-9),
         // Within the schema.
         _ => match &spec.value_type {
-            SettingType::Number => {
+            SettingType::Number { .. } => {
                 let v = lo + (hi - lo) * rng.unit();
                 match spec.step {
                     Some(step) => json!((v / step).round() * step),

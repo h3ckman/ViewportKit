@@ -124,3 +124,17 @@ fn welding_an_unindexed_cube_closes_it() {
     assert!(welded.is_watertight());
     assert_eq!(welded.piece_count(), 1);
 }
+
+#[test]
+fn append_keeps_bad_indices_invalid() {
+    let mut bad = unit_cube();
+    bad.triangles.push([0, 1, 8]);
+    let mut mesh = unit_cube();
+    mesh.append(&bad);
+    assert_eq!(mesh.positions.len(), 16);
+    assert_eq!(mesh.triangles.last(), Some(&[8, 9, u32::MAX]));
+    assert!(!mesh.indices_valid());
+    let mut huge = Mesh::default();
+    huge.append(&Mesh::new(vec![], vec![[u32::MAX, 0, 1]]));
+    assert!(!huge.indices_valid());
+}
