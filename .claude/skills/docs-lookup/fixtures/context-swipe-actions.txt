@@ -1,0 +1,111 @@
+### Coordinate swipe actions in a ScrollView with LazyVStack using swipeActionsContainer()
+
+Source: https://developer.apple.com/documentation/swiftui/view/swipeactionscontainer()
+
+Apply swipeActionsContainer() to a ScrollView holding rows that use swipeActions(edge:allowsFullSwipe:content:). The container reveals only one row's actions at a time and dismisses open actions on scroll or outside taps. Applying it to a List is a no-op because List already provides this coordination.
+
+```swift
+ScrollView {
+    LazyVStack {
+        ForEach(items) { item in
+            ItemRow(item)
+                .swipeActions {
+                    Button("Delete", role: .destructive) {
+                        delete(item)
+                    }
+                }
+        }
+    }
+}
+.swipeActionsContainer()
+```
+
+--------------------------------
+
+### swipeActionsContainer()
+
+Source: https://developer.apple.com/documentation/swiftui/view/swipeactionscontainer()
+
+Coordinates swipe action dismissal and mutual exclusion across rows in a container. Apply this modifier to a ScrollView or other container that holds rows using the swipeActions(edge:allowsFullSwipe:content:) modifier. The container ensures only one row's swipe actions are revealed at a time, scrolling dismisses open actions, and tapping outside the active row dismisses its actions.
+
+```APIDOC
+## swipeActionsContainer()
+
+### Description
+Coordinates swipe action dismissal and mutual exclusion across rows in a container. Apply this modifier to a `ScrollView` or other container that holds rows using the `swipeActions(edge:allowsFullSwipe:content:)` modifier. The container ensures that only one row's swipe actions are revealed at a time, scrolling the container dismisses any open actions, and tapping outside the active row dismisses its actions. `List` provides this coordination automatically; use `swipeActionsContainer()` when building custom row-based layouts that use `ScrollView`, `LazyVStack`, or similar containers. Applying this modifier to a `List` is a no-op.
+
+### Method
+Instance Method
+
+### Signature
+```
+nonisolated func swipeActionsContainer() -> some View
+```
+
+### Request Example
+```
+ScrollView {
+    LazyVStack {
+        ForEach(items) { item in
+            ItemRow(item)
+                .swipeActions {
+                    Button("Delete", role: .destructive) {
+                        delete(item)
+                    }
+                }
+        }
+    }
+}
+.swipeActionsContainer()
+```
+```
+
+--------------------------------
+
+### swipeActionsContainer() > Discussion
+
+Source: https://developer.apple.com/documentation/swiftui/view/swipeactionscontainer()
+
+Apply this modifier to a `ScrollView` or other
+container that holds rows using the
+[`swipeActions(edge:allowsFullSwipe:content:)`](/documentation/SwiftUI/View/swipeActions(edge:allowsFullSwipe:content:))
+modifier. The container ensures that:
+
+- Only one row’s swipe actions are revealed at
+  a time.
+- Scrolling the container dismisses any open
+  actions.
+- Tapping outside the active row dismisses its
+  actions.
+
+--------------------------------
+
+### swipeActionsContainer() > Discussion
+
+Source: https://developer.apple.com/documentation/swiftui/view/swipeactionscontainer()
+
+`List` provides this coordination automatically.
+Use `swipeActionsContainer()` when building custom
+row-based layouts that use `ScrollView`,
+`LazyVStack`, or similar containers.
+
+--------------------------------
+
+### swipeActionsContainer()
+
+Source: https://developer.apple.com/documentation/swiftui/view-input-and-events
+
+Coordinates swipe action dismissal and mutual exclusion across rows in a container. Use this modifier to manage swipe actions across multiple rows.
+
+```APIDOC
+## swipeActionsContainer()
+
+### Description
+Coordinates swipe action dismissal and mutual exclusion across rows in a container.
+
+### Method
+`func swipeActionsContainer() -> some View`
+
+### Return Value
+A view that coordinates swipe actions across rows.
+```

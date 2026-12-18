@@ -44,4 +44,4 @@ To your parent with `SendMessage` (`to` = `{{parent id}}`), in under 15 lines th
 After fixes, review only the new commits, at the new SHA, and send a new verdict. There are at most 3 fix rounds; after the third, list what's still wrong and your parent rules on it.
 
 ---
-This brief is `~/.claude/briefs/{{family}}/{{file}}`. If you edit it, use the Write or Edit tool, never the shell: the sandbox refuses shell writes in `~/.claude` on purpose.
+This brief is `{{parent folder}}/docs/briefs/{{file}}`, in your parent's own folder. If you edit it, use the Write or Edit tool, never the shell: it sits outside your worktree, where you run no shell commands.

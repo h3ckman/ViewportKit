@@ -70,4 +70,4 @@ Fixes come back to you as numbered lists, at most 3 rounds. Report each round th
 After the merge: {{"nothing more; your session may be archived" or "work left: send your report and the next step before it merges"}}.
 
 ---
-This brief is `~/.claude/briefs/{{family}}/{{file}}`. If you edit it, use the Write or Edit tool, never the shell: the sandbox refuses shell writes in `~/.claude` on purpose.
+This brief is `{{parent folder}}/docs/briefs/{{file}}`, in your parent's own folder. If you edit it, use the Write or Edit tool, never the shell: it sits outside your worktree, where you run no shell commands.

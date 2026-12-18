@@ -1,6 +1,6 @@
 {
-  "version": "1.0.0",
-  "commit": "ceb1a4a0acab99db195cf98747ec30d8c9dfa49f",
+  "version": "1.1.0",
+  "commit": "5a4d388c4fb0204b31682a63c9181caa077c979a",
   "files": {
     "scripts/check.sh": {
       "mode": "100755",
@@ -60,7 +60,7 @@
     },
     ".claude/rules/sandbox-and-commands.md": {
       "mode": "100644",
-      "blob": "9d08275aa187d09d5ef505cca256682d3ba9e80f"
+      "blob": "d0ab888de9825c3aace156478a27fc4b1a105b3f"
     },
     ".claude/rules/worktrees-branches-prs.md": {
       "mode": "100644",
@@ -104,31 +104,31 @@
     },
     ".claude/skills/start-child/SKILL.md": {
       "mode": "100644",
-      "blob": "837a6698fddde5c233d8bd7d6908eee31ba74094"
+      "blob": "b7be6ead05955901da23e93b8e7922e3d7eef5a0"
     },
     ".claude/skills/start-child/templates/architect.md": {
       "mode": "100644",
-      "blob": "7364870da06b93a8724ae300d3723975799e9485"
+      "blob": "54f15f00fa217f0dbc682a587e20949eaeeace60"
     },
     ".claude/skills/start-child/templates/engineer.md": {
       "mode": "100644",
-      "blob": "a11a0e873dc21c42be00070f7608805f80fee68a"
+      "blob": "e6086fae2d591a714caae8ad2705248afac7630d"
     },
     ".claude/skills/start-child/templates/manager.md": {
       "mode": "100644",
-      "blob": "360ac380868370d983de497b2081a69fd6336317"
+      "blob": "aa8b0633264b4a22d9f8647f1d2a0e652651a9d8"
     },
     ".claude/skills/start-child/templates/researcher.md": {
       "mode": "100644",
-      "blob": "bf9ee17b87e039f45c0bc06a968a2087374d7b07"
+      "blob": "a46dc9a1948672972e880ec311e826b899bbb8a6"
     },
     ".claude/skills/start-child/templates/reviewer.md": {
       "mode": "100644",
-      "blob": "b9bb693cddb10a1364b991b29e82c021c252ce6a"
+      "blob": "3ddb9fe15c246a4ea1b598c84866f3cb2828d7a2"
     },
     ".claude/skills/start-child/templates/verifier.md": {
       "mode": "100644",
-      "blob": "d0c6094c7a7ee1b77e447a434b722858044b94f3"
+      "blob": "2f37339c18ebb93b930d74506cab5c77169dddd5"
     },
     ".claude/skills/child-handback/SKILL.md": {
       "mode": "100644",
@@ -137,6 +137,30 @@
     ".claude/skills/track-work/SKILL.md": {
       "mode": "100644",
       "blob": "77db5d26ebddc0647b237b9e0664957a561f4271"
+    },
+    ".claude/skills/docs-lookup/SKILL.md": {
+      "mode": "100644",
+      "blob": "aab9b0c468f02bd7e644baedc21f8e8f79f68180"
+    },
+    ".claude/skills/docs-lookup/fixtures/apple-swipeactionscontainer.txt": {
+      "mode": "100644",
+      "blob": "4e308a24ca56e6b5dae59675332a0f17cb992baa"
+    },
+    ".claude/skills/docs-lookup/fixtures/context-swipe-actions.txt": {
+      "mode": "100644",
+      "blob": "a6abe96304d87f2648467aa6dfa2d3d932faba0f"
+    },
+    ".claude/skills/docs-lookup/fixtures/search-swiftui.json": {
+      "mode": "100644",
+      "blob": "b8d214ec02d50c8fc75d073f10601f4f3331c861"
+    },
+    ".claude/skills/docs-lookup/lookup.py": {
+      "mode": "100755",
+      "blob": "00e8c355801afda5072a435de3655840e03cdd98"
+    },
+    ".claude/skills/docs-lookup/test_lookup.py": {
+      "mode": "100644",
+      "blob": "5c74c849798b41a3d858a537ef8bd615fe2bee6a"
     }
   },
   "hooks": {

@@ -59,4 +59,4 @@ In this order:
 Fixes come back to you as numbered lists, at most 3 rounds. After the choice is made, your parent tells you whether the plan changes or the PR closes.
 
 ---
-This brief is `~/.claude/briefs/{{family}}/{{file}}`. If you edit it, use the Write or Edit tool, never the shell: the sandbox refuses shell writes in `~/.claude` on purpose.
+This brief is `{{parent folder}}/docs/briefs/{{file}}`, in your parent's own folder. If you edit it, use the Write or Edit tool, never the shell: it sits outside your worktree, where you run no shell commands.
