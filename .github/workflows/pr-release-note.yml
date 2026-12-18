@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-# The release-note check (forge D-57), from forge's reusable workflow; required on main.
+# The release-note check (forge D-57), from forge's reusable workflow at @kit-v1 (D-66); required on main.
 name: Release note
 
 on:
@@ -13,4 +13,6 @@ permissions:
 
 jobs:
   release-note:
-    uses: h3ckman/forge/.github/workflows/release-note.yml@main
+    uses: h3ckman/forge/.github/workflows/release-note.yml@kit-v1
+    with:
+      tools-ref: kit-v1
