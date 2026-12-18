@@ -41,7 +41,7 @@ env:
   RUST_TOOLCHAIN: "1.85.1"   # keep in step with rust/rust-toolchain.toml
   CBINDGEN_VERSION: "0.29.0"
   # The crates that build for the web (no GPU, no platform code); a later crate adds its name.
-  WASM_CRATES: "viewportkit-formats viewportkit-mesh viewportkit-generators"
+  WASM_CRATES: "viewportkit-formats viewportkit-mesh viewportkit-generators viewportkit-geometry"
 
 jobs:
   linux:
