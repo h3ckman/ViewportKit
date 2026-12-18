@@ -89,8 +89,9 @@ Evaluated against the iOS 17 / macOS 14 floor (SlicerKit's G-code preview uses V
 - **Size** (arm64, release, from local builds before and after):
   - static libraries per slice: readers 20.5 MB plus renderer 42.6 MB, now 11.3 MB for both;
   - XCFrameworks (three slices): 58.7 MB plus 122 MB, now 32.7 MB.
+  - a small macOS program, stripped: renderer only 3.80 MB, now 3.40 MB; readers only 1.38 MB, now 1.27 MB; both 4.77 MB, now 4.27 MB.
 
   The old libraries were built with `rlib` beside `staticlib`, which likely kept rustc from applying the release profile's LTO to them; the new crate is `staticlib` only.
-- **A viewer-only app** (SlicerKit's G-code preview) links the whole library, geometry core included once it lands. The linker's dead-stripping keeps code no one calls out of the app, since Rust's functions are separate atoms in the Mach-O object; measuring a renderer-only binary before and after is part of the check for the geometry core.
+- **A viewer-only app** (SlicerKit's G-code preview) links the whole library, geometry core included once it lands. The linker's dead-stripping keeps code no one calls out of the app, since Rust's functions are separate atoms in the Mach-O object: the readers-only program above got smaller, not bigger, though the library it links now holds wgpu. The geometry core's change measures the renderer-only program again.
 - **CI:** `rust.yml` replaces `rust-formats.yml` and `rust-render.yml`: Linux (format, lint, tests, the C header, snapshots on lavapipe), WASM (the portable crates, `WASM_CRATES`, build only), macOS (Metal, the XCFramework, bindings drift, the Swift tests, the iOS Simulator build of the package and the sample) and fuzzing.
 
