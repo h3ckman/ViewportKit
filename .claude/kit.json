@@ -1,10 +1,10 @@
 {
-  "version": "1.1.0",
-  "commit": "5a4d388c4fb0204b31682a63c9181caa077c979a",
+  "version": "1.2.0",
+  "commit": "76e80cc71fe155a74722b727c1d0f6a12bd88fd8",
   "files": {
     "scripts/check.sh": {
       "mode": "100755",
-      "blob": "e18abdde50b83844fea1181af1e192355223fb9e"
+      "blob": "66e748be038e2a7bc7a0d392aeafd43e4df457eb"
     },
     "scripts/docs-check/check.py": {
       "mode": "100755",
@@ -52,7 +52,7 @@
     },
     ".claude/rules/coordinating-sessions.md": {
       "mode": "100644",
-      "blob": "aa001a05b7a898f64fafd8232d7d3deb5375125b"
+      "blob": "46ac1ea43c8fad9c538b2019bfab039871fda3cd"
     },
     ".claude/rules/plan-and-docs-passes.md": {
       "mode": "100644",
@@ -60,7 +60,7 @@
     },
     ".claude/rules/sandbox-and-commands.md": {
       "mode": "100644",
-      "blob": "d0ab888de9825c3aace156478a27fc4b1a105b3f"
+      "blob": "67a36fd1d5c5d946cd0c1bd5316a368f3495528c"
     },
     ".claude/rules/worktrees-branches-prs.md": {
       "mode": "100644",
@@ -100,11 +100,11 @@
     },
     ".claude/hooks/session-start.sh": {
       "mode": "100755",
-      "blob": "6c356b9124cca4132cf3c96b08a609399f01d783"
+      "blob": "61188fa95dcac0c0218127915149f877370b9eb5"
     },
     ".claude/skills/start-child/SKILL.md": {
       "mode": "100644",
-      "blob": "b7be6ead05955901da23e93b8e7922e3d7eef5a0"
+      "blob": "1ef2774edc62545cf139309259476608edc733ac"
     },
     ".claude/skills/start-child/templates/architect.md": {
       "mode": "100644",
@@ -132,11 +132,11 @@
     },
     ".claude/skills/child-handback/SKILL.md": {
       "mode": "100644",
-      "blob": "2752b113883d95cccc7d8b73dba59327aa4fa58d"
+      "blob": "c3a9a29ec0713e55a9e1df754d9e97c4ab4c880a"
     },
     ".claude/skills/track-work/SKILL.md": {
       "mode": "100644",
-      "blob": "77db5d26ebddc0647b237b9e0664957a561f4271"
+      "blob": "24f7920377350bde774c54c86414759e62f38ec3"
     },
     ".claude/skills/docs-lookup/SKILL.md": {
       "mode": "100644",

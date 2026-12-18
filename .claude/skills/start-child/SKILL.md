@@ -18,7 +18,7 @@ This skill is for a deliverable of its own that outlives your turn.
 
 ## 1. Check the limits
 Before you start or propose anything:
-- List the family's live sessions: `list_sessions` with `{"linked": true}`, plus this session. Each row's `startedBy` names its parent.
+- List the family's live sessions: `list_sessions` with `{"linked": true, "limit": 50}` (the default lists 20, which a family and its archived rows can pass), plus this session. Each row's `startedBy` names its parent.
 - Count, with the new child added:
 
   | Limit (`coordinating-sessions.md`, "Limits") | Breaks when |
@@ -44,7 +44,7 @@ A child knows only its brief, so the brief is written from facts checked now, ne
 `<Role> · <keyword>`, with the child's role (Manager, Engineer, Architect, Reviewer, Verifier or Researcher; Director is the root's alone) and a keyword or two: `Engineer · Moves`, `Reviewer · Conventions`. No issue number, effort letter or branch. The title must not match a live session in the family.
 
 ## 4. Find or open the tracking issue
-Every child has one, opened or found before it starts. In Forge repos, use the `track-work` skill and `~/Development/forge/tools/github/track.py` (with the sandbox off, since it calls `gh`). A child that works under its parent's issue says so in its brief.
+Every child has one, opened or found before it starts. In Forge repos, use the `track-work` skill and `~/Development/forge/tools/github/track.py` (a plain command, typed with `~/`, which the kit's exclusions run outside the sandbox, since it calls `gh`). A child that works under its parent's issue says so in its brief.
 
 ## 5. Write the brief
 - Copy the role's template and fill in every `{{…}}` from steps 2–4 and the plan. Leave out a line that doesn't apply rather than writing "n/a". Check that no `{{` is left.
@@ -56,10 +56,9 @@ Every child has one, opened or found before it starts. In Forge repos, use the `
   - says what's already written, and anything uncommitted or unpushed that the child inherits;
   - says what to read first: the repo's CLAUDE.md, the plan, the decisions, the issue and the PR;
   - **points at its sub-plan** in forge `docs/plans/` (Alex, 2026-12-15), where the steps, files and checks are written out, and restates the wave's mantra and its don'ts;
-  - lists the steps in order, with the tests and how to run them here: builds and tests as plain commands in the background (`sandbox-and-commands.md`), the Terminal tab only when one can't run that way; the snapshot pictures and the browser tools for UI, and the Simulator panel tools only when the brief asks, since their first use asks Alex;
+  - lists the steps in order, with the tests and how to run them here: builds and tests as plain commands in the background (`sandbox-and-commands.md`), the Terminal tab only when one can't run that way; the snapshot pictures and the browser tools for UI, and for interactive UI work while Alex is present, Xcode's tools (`sandbox-and-commands.md`, "The Xcode lane");
   - names the folders the child owns, the CI budget, and what goes through its parent;
   - says how to finish: a self-review of its diff (the `code-review` skill at medium) with what it finds fixed; the repo's `./scripts/check.sh` passing (`check-before-stop` runs it too); the report on its issue and the PR body; and a short message to its parent ("How children report", below). A reviewer, verifier or researcher changes no files, so its brief skips the self-review, `check.sh` and the PR body, and keeps the report;
-  - says whether the child has work left after its PR merges (part B of a rollout, a second PR). If it does, see `child-handback`, "Auto-archive".
 - **Its working folder is its own worktree** (`cwd`, or its own worktree at start), so it never needs `cd` into another repo or worktree. **A brief never asks a child to work in a second worktree or repo.** That work gets its own session: Terminal-panel commands run outside the sandbox and ask Alex every time.
 - **Snapshot tests** (Alex, 2026-12-15):
   - A change re-records and confirms only the snapshots it touches. The Gallery filters with `GALLERY_SNAPSHOT_ONLY`; the app's suites use `-only-testing`. The full matrix runs in CI once the PR is ready, and nightly on `main`. Never run it twice locally.
@@ -88,7 +87,7 @@ The defaults per role (Alex, 2026-12-16):
 
 - Max only when Alex asks. To change a running child's model or effort, use `set_session_model` and `set_session_effort`.
 - **Read-only or mechanical work** (surveys, audits, link and docs checks) shares the checkout. Two exceptions get their own worktree (step 8): a verifier, which builds and checks out branches, and an architect, which writes its plan on a branch of its own.
-- **Permission mode:** a child runs in its parent's exact mode (Alex, 2026-12-15); never raise it. Sessions in different modes don't get each other's messages without Alex's approval (on 2026-12-15 none of the director's messages reached sessions in another mode). If Alex moves a child to another mode, tell him its messages will then wait for his approval. Plan mode is the one exception, for a child whose approach Alex should approve before it builds.
+- **Permission mode:** a child runs in its parent's exact mode (Alex, 2026-12-15); never raise it. Messages arrive in any mode, plan mode included (Alex set `crossSessionInbound` to `accept` on 2026-12-17); a busy session reads one only when its current work finishes. Plan mode is the one exception, for a child whose approach Alex should approve before it builds.
 - **Refusals carry over:** never ask a child to do what was refused to you or Alex. Steps only Alex takes stay with Alex in every mode.
 
 ## 8. Start it, or propose a card
@@ -120,7 +119,7 @@ Then check the title with `get_session` and fix it with `set_session_title` if i
 - **It never builds features or does a child's work.** It waits for children instead.
 - **It doesn't poll or hover.** It starts children with `wake_when_done`, does other coordination meanwhile, and acts when a child's turn ends or it sends a message.
 - **Its sessions start on Alex's turns only.** On any other turn it proposes a card.
-- **Who starts whose children:** a manager starts its own children: by a card (`start_session`, `own_initiative`) or on Alex's word in its session. The director starts only managers and its own direct children.
+- **Who starts whose children:** a manager starts its own children: by a card (`start_session`, `own_initiative`) or on Alex's word in its session. The director starts only managers and its own direct children. Interactive UI work is a manager's to start too, since it drives the Simulator through Xcode's tools; the director keeps starting the unattended verifiers that need the Simulator tool, which is fixed when a session starts.
 - **It keeps its context lean.** It delegates reading big diffs and logs to subagents or the child, and keeps the plan and state in files and issues, not in the conversation. When the context gets large (`get_usage`), it writes the state into the umbrella issue (each child, its branch and PR, the decisions pending) and asks Alex to start a fresh director from it.
 - **At kickoff** it runs `./tools/claude/install.sh --check` in forge, and tells Alex to run the install if anything differs.
 
@@ -141,7 +140,7 @@ Any role may split its work (`coordinating-sessions.md`, "Splitting the work"); 
 - **Related parallel sessions talk directly** (Alex, 2026-12-16), not through a relay session. Their parent gives them a narrow rule in their briefs: what to tell each other and when (a shared interface changed, a file to stay out of, a finding the other must act on). Each such message copies the parent.
 - **A UI wave has a conventions lead** (Alex, 2026-12-16): a pinned `Reviewer` session that reviews every UI PR before it merges. The director merges only on its "ok", at the SHA it checked. Its must-fixes go back to the PR's session; its notes don't block. The director and managers ask it the convention questions, and children may too, copying their parent.
 - **Merging on reviews:** every reviewer leaves exactly one review entry on the PR at the commit it reviewed, `Approved at <full SHA>. …` or `Changes requested at <full SHA>: 1. …`, posted with `gh pr review N --comment` (a reviewer agent returns the line, and its parent posts it). Before merging, run `gh pr view N --json reviews,headRefOid`, and merge only when each named reviewer's latest entry starts `Approved at` and names the current `headRefOid`. A new push voids every earlier entry. Never `--approve` or `--request-changes`: PRs are opened from Alex's account, and GitHub rejects an author's own approval.
-- **The disk:** `guard-bash` refuses builds under 20 GB free, and `session-start` warns under 25 GB. Then the director archives merged worktrees; archiving one also deletes its DerivedData folder and its Rust `target/` folder. Children never delete things to make room; they tell their parent.
+- **The disk:** `guard-bash` refuses builds under 20 GB free, and `session-start` warns under 25 GB. Then the director archives merged worktrees. A removed worktree leaves its DerivedData folder behind (on 2026-12-17, about 23 GB for ten forge-ios worktrees), so the director's sweep also deletes the DerivedData folders whose `info.plist` `WorkspacePath` names a worktree that's gone, their Rust `target/` folders, and the empty `.claude/.cc-writes` folder a self-removal leaves. Children never delete things to make room; they tell their parent.
 
 ## Refresh points: new settings and rules
 - **Settings reload by themselves.** Claude Code watches the settings files, so permission, sandbox and hook changes reach running sessions without a pause. Model and effort are the exception (step 7).
@@ -167,6 +166,16 @@ Every template asks for these, and `child-handback` checks them.
 - **Ruling lines:** when a child decides something its brief left open, it writes `Ruling: what — why — cost if wrong` on the issue, and lists every Ruling again in its final report. A parent writes its own the same way.
 - **At most 3 fix rounds** from a parent to one child. After the third, the parent rules on what's left (a Ruling line), takes it to its own parent, or replaces the child (`child-handback`, step 6).
 - **A verifier's evidence** counts only from a run it did itself, at the SHA it reports, in the same turn. An earlier run, another session's output or a report is no evidence.
+
+## Messages
+Messages reach a session in any permission mode (`crossSessionInbound` is `accept`, Alex, 2026-12-17); a busy one reads them when its current work finishes, and each one to an idle session starts a turn that re-reads its whole context. Parents and children alike:
+- **One message per step,** at its end.
+- **Instructions travel as files;** a message points to them ("read X at SHA Y").
+- **No message to an idle session** unless it must act now. Anything for the record goes on the issue.
+- **Copy the parent** only on changes that affect it.
+- **No reply chains:** past two exchanges, the parent decides and writes it down.
+- **A ruling states the end state** to reach, and that it overrides every earlier message on the subject (forge#202: a ruling and its reversal crossed on SlicerKit#89).
+- **Archive finished sessions promptly,** on the director's word: an archived session receives nothing.
 
 ## Dry run
 `/start-child --dry-run <role> <keyword>` does steps 1, 3, 5 and 7 and starts nothing:
