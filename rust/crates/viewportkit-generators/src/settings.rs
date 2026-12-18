@@ -24,7 +24,11 @@ pub struct EnumOption {
 /// A setting's JSON type.
 #[derive(Clone, Debug, PartialEq)]
 pub enum SettingType {
-    Number,
+    /// A number, within the field type's own limits when it has them (`f32`).
+    Number {
+        min: Option<f64>,
+        max: Option<f64>,
+    },
     /// A whole number, within the field type's own limits.
     Integer {
         min: f64,
@@ -39,12 +43,28 @@ impl SettingType {
     /// The name findings use for `expected`.
     pub fn name(&self) -> &'static str {
         match self {
-            SettingType::Number => "number",
+            SettingType::Number { .. } => "number",
             SettingType::Integer { .. } => "integer",
             SettingType::Boolean => "boolean",
             SettingType::String => "string",
             SettingType::Enum(_) => "enum",
         }
+    }
+
+    /// The field type's own lowest and highest values.
+    pub fn limits(&self) -> (Option<f64>, Option<f64>) {
+        match *self {
+            SettingType::Number { min, max } => (min, max),
+            SettingType::Integer { min, max } => (Some(min), Some(max)),
+            _ => (None, None),
+        }
+    }
+
+    pub fn is_numeric(&self) -> bool {
+        matches!(
+            self,
+            SettingType::Number { .. } | SettingType::Integer { .. }
+        )
     }
 }
 
@@ -60,7 +80,10 @@ pub trait SettingValue: Sized {
 
 impl SettingValue for f64 {
     fn setting_type() -> SettingType {
-        SettingType::Number
+        SettingType::Number {
+            min: None,
+            max: None,
+        }
     }
     fn from_setting(value: &Value) -> Option<f64> {
         value.as_f64().filter(|v| v.is_finite())
@@ -72,14 +95,24 @@ impl SettingValue for f64 {
 
 impl SettingValue for f32 {
     fn setting_type() -> SettingType {
-        SettingType::Number
+        SettingType::Number {
+            min: Some(f32::MIN as f64),
+            max: Some(f32::MAX as f64),
+        }
     }
     fn from_setting(value: &Value) -> Option<f32> {
         value.as_f64().map(|v| v as f32).filter(|v| v.is_finite())
     }
+    /// The shortest decimal that reads back as this `f32` (`0.3`, not `0.30000001192092896`),
+    /// so a saved value passes its own range and step again.
     fn to_setting(&self) -> Value {
-        Value::from(*self as f64)
+        Value::from(shortest_f64(*self))
     }
+}
+
+/// The `f64` nearest the shortest decimal that reads back as `v`.
+fn shortest_f64(v: f32) -> f64 {
+    v.to_string().parse().unwrap_or(v as f64)
 }
 
 macro_rules! integer_setting {
@@ -245,6 +278,16 @@ impl SettingSpec {
             .map_or(MAX_STRING_LENGTH, |m| m.min(MAX_STRING_LENGTH))
     }
 
+    /// The lowest and highest values it takes: its `range` within its field type's own limits.
+    /// The schema writes these, so the form and the AI never offer a value the field can't hold.
+    pub fn effective_range(&self) -> (Option<f64>, Option<f64>) {
+        let (type_min, type_max) = self.value_type.limits();
+        (
+            max_option(self.minimum, type_min),
+            min_option(self.maximum, type_max),
+        )
+    }
+
     /// Whether the schema lists it in `required`.
     pub fn is_required(&self) -> bool {
         self.required || self.default.is_none()
@@ -281,21 +324,14 @@ impl SettingSpec {
         };
         let mut findings = Vec::new();
         match &self.value_type {
-            SettingType::Number | SettingType::Integer { .. } => {
+            SettingType::Number { .. } | SettingType::Integer { .. } => {
                 let Some(v) = value.as_f64() else {
                     return wrong_type();
                 };
-                let (type_min, type_max) = match self.value_type {
-                    SettingType::Integer { min, max } => {
-                        if v.fract() != 0.0 {
-                            return wrong_type();
-                        }
-                        (Some(min), Some(max))
-                    }
-                    _ => (None, None),
-                };
-                let minimum = max_option(self.minimum, type_min);
-                let maximum = min_option(self.maximum, type_max);
+                if matches!(self.value_type, SettingType::Integer { .. }) && v.fract() != 0.0 {
+                    return wrong_type();
+                }
+                let (minimum, maximum) = self.effective_range();
                 if let Some(m) = minimum.filter(|&m| v < m) {
                     findings.push(
                         Finding::error("values.below_minimum")
