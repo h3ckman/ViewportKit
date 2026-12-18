@@ -151,3 +151,21 @@ The G-code layer (`viewportkit-render`'s `layers::gcode`) adds no crates. It cam
 | zmij v1.0.23 | MIT |
 
 The generators' manifests are built by our own derive rather than schemars, which the plan named; schemars isn't a dependency.
+
+### Geometry
+
+`viewportkit-geometry` (solids and 2D shapes for the generators) adds Manifold in pure Rust, from our fork [`h3ckman/manifold-rust`](https://github.com/h3ckman/manifold-rust) pinned by commit (`8eb0202b0d3223aa89f170e5475b657335139ec9`, version 0.19.9), and the crates it brings, all permissive (checked against forge D-23; `rustversion` only at build time, as a proc-macro). It contains no C++ Manifold code: the fork's `cpp-reference` submodule is fetched with it but never built. The crates below are the ones the geometry core above doesn't already list. Regenerate with `cargo tree -p viewportkit-geometry -e normal --prefix none --format '{p} {l}'`.
+
+| Crate | Licence |
+|---|---|
+| cfg-if v1.0.5 | MIT OR Apache-2.0 |
+| clipper2-rust v2.0.4 | BSL-1.0 |
+| dashu-base v0.5.1 | MIT OR Apache-2.0 |
+| dashu-int v0.5.1 | MIT OR Apache-2.0 |
+| dashu-ratio v0.5.1 | MIT OR Apache-2.0 |
+| manifold-rust v0.19.9 (git, h3ckman fork) | Apache-2.0 |
+| num-modular v0.6.5 | Apache-2.0 |
+| num-traits v0.2.19 | MIT OR Apache-2.0 |
+| rustc-hash v2.1.4 | Apache-2.0 OR MIT |
+| rustversion v1.0.23 | MIT OR Apache-2.0 |
+| static_assertions v1.1.0 | MIT OR Apache-2.0 |
