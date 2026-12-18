@@ -1278,6 +1278,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "viewportkit-ffi"
+version = "0.1.0"
+dependencies = [
+ "viewportkit-formats-ffi",
+ "viewportkit-render",
+]
+
+[[package]]
 name = "viewportkit-formats"
 version = "0.1.0"
 dependencies = [
