@@ -1,6 +1,6 @@
-# Third-party notices: the Rust readers
+# Third-party notices: the Rust library
 
-The readers' library (`viewportkit-formats-ffi`, shipped in `ViewportKitFormatsFFI.xcframework`) links these crates, all under permissive licences (checked against forge D-23). Regenerate with `cargo tree -p viewportkit-formats-ffi -e normal --prefix none --format '{p} {l}'`.
+ViewportKit's one native library (`viewportkit-ffi`, shipped as `ViewportKitFFI.xcframework`, VK-14) links the crates in both tables below. The readers (`viewportkit-formats-ffi`) link these crates, all under permissive licences (checked against forge D-23). Regenerate with `cargo tree -p viewportkit-formats-ffi -e normal --prefix none --format '{p} {l}'`.
 
 | Crate | Licence |
 |---|---|
@@ -61,7 +61,7 @@ The readers' library (`viewportkit-formats-ffi`, shipped in `ViewportKitFormatsF
 
 ## The renderer (spike)
 
-`viewportkit-render` (static library `ViewportKitRenderFFI.xcframework`) links these crates for iOS, all permissive (checked against forge D-23; Unicode-3.0 only through a build-time proc-macro). Regenerate with `cargo tree -p viewportkit-render -e normal --prefix none --format '{p} {l}' --target aarch64-apple-ios`.
+`viewportkit-render` (in `ViewportKitFFI.xcframework`) links these crates for iOS, all permissive (checked against forge D-23; Unicode-3.0 only through a build-time proc-macro). Regenerate with `cargo tree -p viewportkit-render -e normal --prefix none --format '{p} {l}' --target aarch64-apple-ios`.
 
 | Crate | Licence |
 |---|---|
