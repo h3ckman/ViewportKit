@@ -74,33 +74,35 @@ func rustBinary(_ name: String, lock: String, local: Bool = true) -> Target? {
 let rustFFI = rustLibrary()
 
 // The readers' Swift bindings, when the library is there.
-func rustReaders() -> (targets: [Target], dependencies: [Target.Dependency]) {
-    guard let binary = rustFFI.readers else { return ([], []) }
+func rustReaders(_ ffi: RustLibrary) -> (targets: [Target], dependencies: [Target.Dependency]) {
+    guard let binary = ffi.readers else { return ([], []) }
     // The one library carries the renderer too, so what it needs from the system comes along.
-    let linker = rustFFI.renderer == binary ? rustLinker : []
+    let linker = ffi.renderer == binary ? rustLinker() : []
     return ([.target(name: "ViewportKitFormatsRust", dependencies: [.target(name: binary)], linkerSettings: linker)],
             ["ViewportKitFormatsRust"])
 }
 
-// What the Rust static library needs from the system (rustc --print native-static-libs).
-#if canImport(Darwin)
-let rustLinker: [LinkerSetting] = ["Metal", "QuartzCore", "CoreGraphics", "Foundation"].map { .linkedFramework($0) }
-    + [.linkedLibrary("objc"), .linkedLibrary("iconv")]
-#else
-let rustLinker: [LinkerSetting] = []
-#endif
+/// What the Rust static library needs from the system (rustc --print native-static-libs).
+func rustLinker() -> [LinkerSetting] {
+    #if canImport(Darwin)
+    return ["Metal", "QuartzCore", "CoreGraphics", "Foundation"].map { .linkedFramework($0) }
+        + [.linkedLibrary("objc"), .linkedLibrary("iconv")]
+    #else
+    return []
+    #endif
+}
 
-let rust = rustReaders()
+let rust = rustReaders(rustFFI)
 
 // ViewportKitRender is the renderer's Swift API for any host (the C module comes with it, for
 // layers the API doesn't wrap, such as SlicerKit's G-code); ViewportKitWGPU draws a ModelScene
 // with it. Every app links one copy through this package (VK-13).
-func wgpuRenderer() -> (products: [Product], targets: [Target]) {
+func wgpuRenderer(_ ffi: RustLibrary) -> (products: [Product], targets: [Target]) {
     #if canImport(Darwin)
-    guard let binary = rustFFI.renderer else { return ([], []) }
+    guard let binary = ffi.renderer else { return ([], []) }
     return ([.library(name: "ViewportKitRender", targets: ["ViewportKitRender", binary]),
              .library(name: "ViewportKitWGPU", targets: ["ViewportKitWGPU"])],
-            [.target(name: "ViewportKitRender", dependencies: [.target(name: binary)], linkerSettings: rustLinker),
+            [.target(name: "ViewportKitRender", dependencies: [.target(name: binary)], linkerSettings: rustLinker()),
              .testTarget(name: "ViewportKitRenderTests", dependencies: ["ViewportKitRender"]),
              .target(name: "ViewportKitWGPU",
                      dependencies: ["ViewportKit", "ViewportKitFormats", "ViewportKitRealityKit", "ViewportKitRender",
@@ -110,7 +112,7 @@ func wgpuRenderer() -> (products: [Product], targets: [Target]) {
     #endif
 }
 
-let wgpu = wgpuRenderer()
+let wgpu = wgpuRenderer(rustFFI)
 
 let package = Package(
     name: "ViewportKit",
