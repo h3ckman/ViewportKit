@@ -130,3 +130,24 @@ The readers' library (`viewportkit-formats-ffi`, shipped in `ViewportKitFormatsF
 ### The G-code layer
 
 The G-code layer (`viewportkit-render`'s `layers::gcode`) adds no crates. It came from SlicerKit's `gpu/sk-gcode-render` (MPL-2.0, written from scratch). Its shaders port GCodeKitUI's own Metal shaders to WGSL. It contains no code from OrcaSlicer, PrusaSlicer, Bambu Studio or any other slicer. Tests only: `serde_json` (MIT OR Apache-2.0) reads the spec's vectors. Fuzzing only: `libfuzzer-sys` (MIT OR Apache-2.0, with LLVM's libFuzzer under Apache-2.0 WITH LLVM-exception).
+
+## The geometry core
+
+`viewportkit-mesh` and `viewportkit-generators` (the mesh type and the generator framework) link these crates, all permissive (checked against forge D-23; Unicode-3.0 and the proc-macro crates only at build time, through `viewportkit-generators-derive` and `serde_derive`). They add no crate the readers don't already list. Regenerate with `cargo tree -p viewportkit-generators -e normal,build --prefix none --format '{p} {l}'`.
+
+| Crate | Licence |
+|---|---|
+| itoa v1.0.19 | MIT OR Apache-2.0 |
+| memchr v2.8.4 | Unlicense OR MIT |
+| proc-macro2 v1.0.107 | MIT OR Apache-2.0 |
+| quote v1.0.47 | MIT OR Apache-2.0 |
+| serde v1.0.230 | MIT OR Apache-2.0 |
+| serde_core v1.0.230 | MIT OR Apache-2.0 |
+| serde_derive v1.0.230 | MIT OR Apache-2.0 |
+| serde_json v1.0.157 | MIT OR Apache-2.0 |
+| syn v2.0.119 | MIT OR Apache-2.0 |
+| syn v3.0.10 | MIT OR Apache-2.0 |
+| unicode-ident v1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 |
+| zmij v1.0.23 | MIT |
+
+The generators' manifests are built by our own derive rather than schemars, which the plan named; schemars isn't a dependency.
