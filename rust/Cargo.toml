@@ -4,7 +4,14 @@
 # later, Android (forge D-53). Dependencies stay permissive (NOTICE.md).
 [workspace]
 resolver = "3"
-members = ["crates/viewportkit-formats", "crates/viewportkit-formats-ffi", "crates/viewportkit-render"]
+members = [
+    "crates/viewportkit-formats",
+    "crates/viewportkit-formats-ffi",
+    "crates/viewportkit-render",
+    "crates/viewportkit-mesh",
+    "crates/viewportkit-generators",
+    "crates/viewportkit-generators-derive",
+]
 
 [workspace.package]
 version = "0.1.0"
@@ -16,6 +23,9 @@ publish = false
 
 [workspace.dependencies]
 viewportkit-formats = { path = "crates/viewportkit-formats" }
+viewportkit-mesh = { path = "crates/viewportkit-mesh" }
+viewportkit-generators = { path = "crates/viewportkit-generators" }
+viewportkit-generators-derive = { path = "crates/viewportkit-generators-derive" }
 zip = { version = "2.6", default-features = false, features = ["deflate"] }
 quick-xml = "0.37"
 serde = { version = "1", features = ["derive"] }
@@ -28,6 +38,10 @@ wgpu = { version = "=26.0.1", default-features = false, features = ["std", "wgsl
 glam = { version = "0.30", features = ["bytemuck"] }
 bytemuck = { version = "1.20", features = ["derive"] }
 pollster = "0.4"
+# The generators' derive (viewportkit-generators-derive), a proc macro.
+syn = { version = "2", features = ["full"] }
+quote = "1"
+proc-macro2 = "1"
 # Tests: shaders validated without a GPU, snapshots read and written as PNG.
 naga = { version = "=26.0.0", features = ["wgsl-in"] }
 png = "0.17"

@@ -1297,6 +1297,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "viewportkit-generators"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "viewportkit-generators-derive",
+ "viewportkit-mesh",
+]
+
+[[package]]
+name = "viewportkit-generators-derive"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "viewportkit-mesh"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "viewportkit-render"
 version = "0.1.0"
 dependencies = [
