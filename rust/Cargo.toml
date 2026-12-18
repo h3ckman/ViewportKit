@@ -5,6 +5,7 @@
 [workspace]
 resolver = "3"
 members = [
+    "crates/viewportkit-ffi",
     "crates/viewportkit-formats",
     "crates/viewportkit-formats-ffi",
     "crates/viewportkit-render",

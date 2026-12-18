@@ -11,8 +11,9 @@ publish.workspace = true
 
 [lib]
 name = "viewportkit_render"
-# rlib for Rust and tests; staticlib for the Apple XCFramework; cdylib for Android and wasm.
-crate-type = ["rlib", "staticlib"]
+# rlib for Rust and tests; viewportkit-ffi links it into the Apple XCFramework (VK-14); cdylib
+# for Android and wasm later.
+crate-type = ["rlib"]
 
 [dependencies]
 glam.workspace = true

@@ -21,9 +21,9 @@ products: ViewportKit (camera and gestures), ViewportKitFormats (the readers), a
 ViewportKitRealityKit (the scene and its view), and ViewportKitWGPU (the wgpu renderer,
 forge D-56). It needs iOS 18 for `RealityView`.
 
-The Rust libraries (the readers and the renderer) come from the release that `rust/*.lock.json`
-names. A local build replaces them: `scripts/build-formats.sh` and `scripts/build-render.sh`
-write `rust/build/`, which `Package.swift` prefers.
+The Rust library (the readers and the renderer, one XCFramework, VK-14) comes from the release
+that `rust/ffi.lock.json` names. A local build replaces it: `scripts/build-ffi.sh` writes
+`rust/build/`, which `Package.swift` prefers.
 
 To run on a device, create `Configuration/Team.local.xcconfig` (Git ignores it) with your team,
 for example `DEVELOPMENT_TEAM = ABCDE12345`. The simulator needs nothing.

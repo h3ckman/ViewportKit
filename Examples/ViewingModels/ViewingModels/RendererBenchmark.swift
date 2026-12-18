@@ -226,7 +226,7 @@ private struct RunView: View {
                     }
                 }
                 #else
-                Text("Build the renderer with scripts/build-render.sh")
+                Text("Build the Rust library with scripts/build-ffi.sh")
                 #endif
             }
         }
