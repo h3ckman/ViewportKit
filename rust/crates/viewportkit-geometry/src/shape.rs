@@ -7,7 +7,13 @@ use manifold_rust::linalg::Vec2;
 use manifold_rust::manifold::Manifold;
 use manifold_rust::types::{OpType, Polygons};
 
-use crate::{DEFAULT_SEGMENTS, GeometryError, Solid, segments_or_error};
+use crate::{
+    DEFAULT_SEGMENTS, GeometryError, MAX_DIVISIONS, MAX_SWEPT_VERTICES, Solid, segments_or_error,
+};
+
+fn vertex_count(polygons: &Polygons) -> usize {
+    polygons.iter().map(Vec::len).sum()
+}
 
 /// Decimal places the 2D kernel keeps (its grid is 10⁻⁸ mm), as the Manifold port uses.
 const PRECISION: i32 = 8;
@@ -37,7 +43,8 @@ pub struct Extrude {
     pub twist_degrees: f64,
     /// The top's scale in X and Y, relative to the bottom; `[0, 0]` makes a point.
     pub scale_top: [f64; 2],
-    /// Extra slices between bottom and top, so a twist follows a curve; 0 for none.
+    /// Extra slices between bottom and top, so a twist follows a curve; 0 for none, at most
+    /// [`MAX_DIVISIONS`](crate::MAX_DIVISIONS).
     pub divisions: u32,
 }
 
@@ -308,6 +315,9 @@ impl Shape {
     }
 
     pub fn translate(&self, offset: [f64; 2]) -> Shape {
+        if self.error.is_some() {
+            return self.clone();
+        }
         if !offset.iter().all(|v| v.is_finite()) {
             return Shape::failed(GeometryError::InvalidInput {
                 what: "translate.offset",
@@ -318,6 +328,9 @@ impl Shape {
 
     /// Turns counter-clockwise about the origin.
     pub fn rotate(&self, degrees: f64) -> Shape {
+        if self.error.is_some() {
+            return self.clone();
+        }
         if !degrees.is_finite() {
             return Shape::failed(GeometryError::InvalidInput {
                 what: "rotate.degrees",
@@ -330,6 +343,9 @@ impl Shape {
     /// Scales about the origin. A negative factor mirrors; a zero factor flattens the shape to
     /// nothing (an empty shape).
     pub fn scale(&self, factors: [f64; 2]) -> Shape {
+        if self.error.is_some() {
+            return self.clone();
+        }
         if !factors.iter().all(|v| v.is_finite()) {
             return Shape::failed(GeometryError::InvalidInput {
                 what: "scale.factors",
@@ -344,6 +360,9 @@ impl Shape {
     /// Mirrors across the line through the origin whose normal is `normal`; a zero normal is an
     /// invalid input.
     pub fn mirror(&self, normal: [f64; 2]) -> Shape {
+        if self.error.is_some() {
+            return self.clone();
+        }
         if !crate::usable_normal(&normal) {
             return Shape::failed(GeometryError::InvalidInput {
                 what: "mirror.normal",
@@ -355,6 +374,9 @@ impl Shape {
     /// Grows the region by `delta` millimetres (shrinks it when negative), filling corners as
     /// `join` says. Round joins use arcs of a [`DEFAULT_SEGMENTS`]-gon.
     pub fn offset(&self, delta: f64, join: Join) -> Shape {
+        if self.error.is_some() {
+            return self.clone();
+        }
         if !delta.is_finite() {
             return Shape::failed(GeometryError::InvalidInput {
                 what: "offset.delta",
@@ -407,6 +429,7 @@ impl Shape {
         if !options.twist_degrees.is_finite()
             || options.twist_degrees.abs() > MAX_TWIST_DEGREES
             || !options.scale_top.iter().all(|s| s.is_finite() && *s >= 0.0)
+            || options.divisions > MAX_DIVISIONS
         {
             return Solid::failed(GeometryError::InvalidInput {
                 what: "extrude.options",
@@ -415,11 +438,17 @@ impl Shape {
         if height == 0.0 || self.is_empty() {
             return Solid::empty();
         }
-        let divisions = options.divisions.min(i32::MAX as u32) as i32;
+        let polygons = self.section.to_polygons();
+        let slices = options.divisions as usize + 2;
+        if vertex_count(&polygons).saturating_mul(slices) > MAX_SWEPT_VERTICES {
+            return Solid::failed(GeometryError::InvalidInput {
+                what: "extrude.too_large",
+            });
+        }
         Solid::from_kernel(Manifold::extrude(
-            &self.section.to_polygons(),
+            &polygons,
             height,
-            divisions,
+            options.divisions as i32,
             options.twist_degrees,
             Vec2::new(options.scale_top[0], options.scale_top[1]),
         ))
@@ -454,11 +483,13 @@ impl Shape {
         // The kernel spreads its count over the swept angle, so a part turn gets its share (at
         // least 3, below which the kernel picks its own).
         let steps = ((n as f64 * degrees / 360.0).round() as i32).max(3);
-        Solid::from_kernel(Manifold::revolve(
-            &half_right.section.to_polygons(),
-            steps,
-            degrees,
-        ))
+        let polygons = half_right.section.to_polygons();
+        if vertex_count(&polygons).saturating_mul(steps as usize + 1) > MAX_SWEPT_VERTICES {
+            return Solid::failed(GeometryError::InvalidInput {
+                what: "revolve.too_large",
+            });
+        }
+        Solid::from_kernel(Manifold::revolve(&polygons, steps, degrees))
     }
 
     /// A rectangle over every point of `bounds` at X ≥ 0.
