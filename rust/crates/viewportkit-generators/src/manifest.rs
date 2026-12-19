@@ -86,10 +86,11 @@ pub fn setting_schema(spec: &SettingSpec) -> Value {
             Value::from(v)
         }
     };
-    if let Some(m) = spec.minimum {
+    let (minimum, maximum) = spec.effective_range();
+    if let Some(m) = minimum {
         s.insert("minimum".into(), number(m));
     }
-    if let Some(m) = spec.maximum {
+    if let Some(m) = maximum {
         s.insert("maximum".into(), number(m));
     }
     if let Some(m) = spec.step {
@@ -253,6 +254,9 @@ pub fn lint(info: &GeneratorInfo, specs: &[SettingSpec]) -> Vec<String> {
     if specs.len() > MAX_SETTINGS {
         problems.push(format!("{id}: more than {MAX_SETTINGS} settings"));
     }
+    if info.summary.is_none_or(str::is_empty) {
+        problems.push(format!("{id}: no summary"));
+    }
     if info.outputs.is_empty() {
         problems.push(format!("{id}: no outputs"));
     }
@@ -264,6 +268,22 @@ pub fn lint(info: &GeneratorInfo, specs: &[SettingSpec]) -> Vec<String> {
             for f in spec.validate(d) {
                 problems.push(format!("{id}.{}: the default fails {}", spec.id, f.key));
             }
+        }
+        if spec.default_from.is_some() && spec.default.is_none() {
+            problems.push(format!(
+                "{id}.{}: default_from needs a default for when there's no printer",
+                spec.id
+            ));
+        }
+        if !spec.value_type.is_numeric()
+            && (spec.minimum.is_some() || spec.maximum.is_some() || spec.step.is_some())
+        {
+            problems.push(format!("{id}.{}: range or step on a non-number", spec.id));
+        }
+        if spec.value_type != SettingType::String
+            && (spec.min_length.is_some() || spec.max_length.is_some())
+        {
+            problems.push(format!("{id}.{}: length on a non-string", spec.id));
         }
         if let Some(group) = spec.group {
             if !info.groups.iter().any(|g| g.id == group) {
@@ -297,9 +317,10 @@ pub fn lint(info: &GeneratorInfo, specs: &[SettingSpec]) -> Vec<String> {
                     };
                     let type_ok = match (&target.value_type, &value) {
                         (SettingType::Enum(o), Value::String(s)) => o.iter().any(|o| o.value == s),
-                        (SettingType::Number | SettingType::Integer { .. }, Value::Number(_)) => {
-                            true
-                        }
+                        (
+                            SettingType::Number { .. } | SettingType::Integer { .. },
+                            Value::Number(_),
+                        ) => true,
                         (SettingType::Boolean, Value::Bool(_)) => true,
                         (SettingType::String, Value::String(_)) => true,
                         _ => false,

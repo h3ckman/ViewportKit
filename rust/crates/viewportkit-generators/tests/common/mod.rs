@@ -64,6 +64,12 @@ pub struct TestBox {
     pub clearance: f64,
     #[setting(group = "fit", unit = "deg", range = -45.0..=45.0, default = -5.0)]
     pub tilt: f64,
+    /// Thickness of each wall.
+    #[setting(group = "size", unit = "mm", range = 0.4..=2.2, step = 0.1, default = 0.8)]
+    pub wall: f32,
+    /// Holes in each box's floor.
+    #[setting(group = "size", default = 0)]
+    pub holes: u8,
 }
 
 impl Build for TestBox {

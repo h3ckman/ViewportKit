@@ -152,6 +152,15 @@
         "x-group": "size",
         "x-unit": "mm"
       },
+      "holes": {
+        "default": 0,
+        "description": "Holes in each box's floor.",
+        "maximum": 255,
+        "minimum": 0,
+        "title": "Holes",
+        "type": "integer",
+        "x-group": "size"
+      },
       "label": {
         "default": "Box",
         "description": "The text on the boxes.",
@@ -186,6 +195,17 @@
         "type": "number",
         "x-group": "fit",
         "x-unit": "deg"
+      },
+      "wall": {
+        "default": 0.8,
+        "description": "Thickness of each wall.",
+        "maximum": 2.2,
+        "minimum": 0.4,
+        "multipleOf": 0.1,
+        "title": "Wall",
+        "type": "number",
+        "x-group": "size",
+        "x-unit": "mm"
       },
       "width": {
         "default": 20.0,

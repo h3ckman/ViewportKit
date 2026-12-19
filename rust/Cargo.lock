@@ -1337,6 +1337,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "viewportkit-ffi"
+version = "0.1.0"
+dependencies = [
+ "viewportkit-formats-ffi",
+ "viewportkit-generators-ffi",
+ "viewportkit-render",
+]
+
+[[package]]
 name = "viewportkit-formats"
 version = "0.1.0"
 dependencies = [
@@ -1372,6 +1381,18 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "viewportkit-generators-ffi"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "uniffi",
+ "viewportkit-generators",
+ "viewportkit-geometry",
+ "viewportkit-mesh",
 ]
 
 [[package]]

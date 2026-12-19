@@ -135,7 +135,13 @@ fn generator(input: &DeriveInput) -> Result<TokenStream2> {
     let summary = match (&attrs.summary, doc_text(&input.attrs)) {
         (Some(s), _) => quote!(Some(#s)),
         (None, Some(doc)) => quote!(Some(#doc)),
-        (None, None) => quote!(None),
+        (None, None) => {
+            return Err(Error::new_spanned(
+                name,
+                "a generator needs a summary: a doc comment on the struct or \
+                 #[generator(summary = \"…\")]",
+            ));
+        }
     };
     let keywords = &attrs.keywords;
     let groups = attrs.groups.iter().map(|(id, title, advanced)| {
@@ -396,8 +402,62 @@ fn setting_attrs(attrs: &[Attribute]) -> Result<SettingAttrs> {
     Ok(s)
 }
 
+/// What a field's type is, read from its last path segment.
+#[derive(Clone, Copy, PartialEq)]
+enum TypeClass {
+    Number,
+    Bool,
+    Text,
+    /// Anything else, such as an enum with `#[derive(SettingEnum)]`.
+    Other,
+}
+
+fn type_class(ty: &Type) -> TypeClass {
+    match type_name(ty).as_deref() {
+        Some("f32" | "f64" | "i8" | "i16" | "i32" | "i64" | "u8" | "u16" | "u32" | "u64") => {
+            TypeClass::Number
+        }
+        Some("bool") => TypeClass::Bool,
+        Some("String") => TypeClass::Text,
+        _ => TypeClass::Other,
+    }
+}
+
 fn check_field(f: &Field, fields: &[Field], g: &GeneratorAttrs) -> Result<()> {
     let a = &f.attrs;
+    let class = type_class(&f.ty);
+    let refuse = |what: &str, wants: &str| {
+        Err(Error::new_spanned(
+            &f.ty,
+            format!("`{what}` needs {wants}; `{}` isn't", f.ident),
+        ))
+    };
+    if class != TypeClass::Number {
+        if a.range.is_some() {
+            return refuse("range", "a number setting (f32, f64 or an integer)");
+        }
+        if a.step.is_some() {
+            return refuse("step", "a number setting (f32, f64 or an integer)");
+        }
+        if a.unit.is_some() {
+            return refuse("unit", "a number setting (f32, f64 or an integer)");
+        }
+    }
+    if class != TypeClass::Text && a.length.is_some() {
+        return refuse("length", "a String setting");
+    }
+    if matches!(class, TypeClass::Number | TypeClass::Bool) && a.kind.is_some() {
+        return refuse("kind", "a String or enum setting");
+    }
+    if class != TypeClass::Other && a.enum_titles.is_some() {
+        return refuse("enum_titles", "an enum setting");
+    }
+    if let (Some(key), None) = (&a.default_from, &a.default) {
+        return Err(Error::new_spanned(
+            key,
+            "default_from needs a default too, for when there's no printer",
+        ));
+    }
     if let Some(unit) = &a.unit {
         if !UNITS.contains(&unit.value().as_str()) {
             return Err(Error::new_spanned(unit, "unit is mm, deg or percent"));

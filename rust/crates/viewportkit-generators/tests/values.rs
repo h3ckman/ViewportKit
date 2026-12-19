@@ -333,3 +333,50 @@ impl DefaultValues for TestBox {
             .to_values()
     }
 }
+
+#[test]
+fn f32_settings_round_trip() {
+    let cx = Context::default();
+    for (given, expected) in [
+        (json!({}), 0.8),
+        (json!({"wall": 2.2}), 2.2),
+        (json!({"wall": 1.3}), 1.3),
+    ] {
+        let b = TestBox::from_values(&given, &cx).unwrap();
+        let values = b.to_values();
+        assert_eq!(values["wall"], json!(expected), "{given}");
+        assert_eq!(TestBox::from_values(&values, &cx).unwrap(), b);
+    }
+    assert_eq!(
+        TestBox::manifest()["settings"]["properties"]["wall"]["default"],
+        json!(0.8)
+    );
+    assert_eq!(
+        keys(&errors(json!({"wall": 2.3}))),
+        vec![("values.above_maximum", vec!["wall"])]
+    );
+}
+
+#[test]
+fn type_limits_reach_the_schema() {
+    use viewportkit_generators::manifest::setting_schema;
+    use viewportkit_generators::{SettingSpec, SettingValue};
+    let holes = &TestBox::manifest()["settings"]["properties"]["holes"];
+    assert_eq!(holes["minimum"], 0);
+    assert_eq!(holes["maximum"], 255);
+    assert_eq!(
+        keys(&errors(json!({"holes": 256}))),
+        vec![("values.above_maximum", vec!["holes"])]
+    );
+    // An explicit range inside the type's limits wins.
+    let copies = &TestBox::manifest()["settings"]["properties"]["copies"];
+    assert_eq!(
+        (copies["minimum"].clone(), copies["maximum"].clone()),
+        (json!(1), json!(8))
+    );
+    // f32 without a range: its finite limits; f64 without one: none.
+    let f32_spec = SettingSpec::new("x", "X", f32::setting_type());
+    assert_eq!(setting_schema(&f32_spec)["maximum"], json!(f32::MAX as f64));
+    let f64_spec = SettingSpec::new("x", "X", f64::setting_type());
+    assert!(setting_schema(&f64_spec).get("maximum").is_none());
+}
