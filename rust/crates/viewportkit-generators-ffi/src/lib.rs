@@ -333,7 +333,7 @@ mod tests {
         assert_eq!(part.positions.len() % 3, 0);
         assert_eq!(part.indices.len() as u64, part.stats.triangles * 3);
         let values: Value = serde_json::from_str(&built.values_json).unwrap();
-        assert_eq!(values, serde_json::json!({"size": 20.0}));
+        assert_eq!(values, serde_json::json!({"size": 20.0, "repeats": 1}));
         assert_eq!(built.findings_json, "[]");
     }
 
@@ -343,6 +343,25 @@ mod tests {
         cancel.cancel();
         let result = build(selftest::ID.into(), "{}".into(), "".into(), cancel);
         assert_eq!(result, Err(GeneratorsError::Cancelled));
+    }
+
+    #[test]
+    fn cancelling_stops_a_running_build() {
+        let cancel = CancelHandle::new();
+        let handle = cancel.clone();
+        let started = std::time::Instant::now();
+        let build = std::thread::spawn(move || {
+            build(
+                selftest::ID.into(),
+                r#"{"repeats": 10000}"#.into(),
+                "".into(),
+                handle,
+            )
+        });
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        cancel.cancel();
+        assert_eq!(build.join().unwrap(), Err(GeneratorsError::Cancelled));
+        assert!(started.elapsed() < std::time::Duration::from_secs(5));
     }
 
     #[test]

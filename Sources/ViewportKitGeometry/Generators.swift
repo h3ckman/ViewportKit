@@ -14,8 +14,9 @@ import ViewportKitGeneratorsRust
 /// scene.add(result.mesh)
 /// ```
 ///
-/// Builds run off the main actor, one thread each, and stop early when their task is
-/// cancelled, so an editor can cancel a stale build when a value changes.
+/// Builds run on Dispatch threads of their own, off the main actor and off Swift
+/// concurrency's shared threads, and stop early when their task is cancelled, so an editor can
+/// cancel a stale build when a value changes.
 public enum Generators {
     /// The core's version, which a manifest's ``GeneratorManifest/core`` is compared with.
     public static let coreVersion: String = ViewportKitGeneratorsRust.coreVersion()
@@ -50,7 +51,9 @@ public enum Generators {
         }
     }
 
-    /// Checks the values and builds the parts, on a thread of its own, off the main actor.
+    /// Checks the values and builds the parts on a thread of its own: a Dispatch thread, never
+    /// the main actor and never one of the threads Swift concurrency shares, so builds that take
+    /// seconds can run side by side without starving other tasks.
     ///
     /// Cancelling the calling task stops the build at its next step and throws
     /// `CancellationError`; a task cancelled before the call throws it without building.
@@ -68,13 +71,22 @@ public enum Generators {
         let contextJSON = context.json.jsonString
         let handle = CancelHandle()
         return try await withTaskCancellationHandler {
-            try await Task.detached(priority: Task.currentPriority) {
-                try run(id, valuesJSON: valuesJSON, contextJSON: contextJSON, cancel: handle)
-            }.value
+            try await withCheckedThrowingContinuation { continuation in
+                buildQueue.async {
+                    continuation.resume(with: Result {
+                        try run(id, valuesJSON: valuesJSON, contextJSON: contextJSON, cancel: handle)
+                    })
+                }
+            }
         } onCancel: {
             handle.cancel()
         }
     }
+
+    /// Where builds run: a concurrent queue of Dispatch's own threads, so a long build never
+    /// holds one of the threads Swift concurrency shares between tasks.
+    private static let buildQueue = DispatchQueue(label: "ViewportKitGeometry.build", qos: .userInitiated,
+                                                  attributes: .concurrent)
 
     private static func run(_ id: String, valuesJSON: String, contextJSON: String,
                             cancel: CancelHandle) throws -> GeneratorResult {
