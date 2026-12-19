@@ -216,16 +216,17 @@ pub fn fonts() -> String {
 
 /// Adds a font file (TrueType or OpenType), such as one of the device's own, under `id`, so a
 /// text generator's `font` setting can name it; returns its entry as in [`fonts`], as JSON.
-/// A taken or empty id (`text.bad_font_id`) or bytes that aren't a usable font
-/// (`text.invalid_font`, `reason`) come back as [`GeneratorsError::Invalid`] with that one
-/// finding.
+/// The id starts with `device-` and has at most 200 characters, so a bundled font added later
+/// never takes an id a saved model names. A refused font comes back as
+/// [`GeneratorsError::Invalid`] with one finding: `text.bad_font_id` (`font`, `reason`:
+/// `not_device`, `too_long` or `taken`) or `text.invalid_font` (`reason`).
 #[uniffi::export]
 pub fn register_font(id: String, bytes: Vec<u8>) -> Result<String, GeneratorsError> {
     catch_unwind(AssertUnwindSafe(|| {
         viewportkit_catalog::register_font(&id, bytes)
             .map(|info| to_json(&info))
-            .map_err(|e| GeneratorsError::Invalid {
-                findings_json: to_json(&[e.finding().about("font")]),
+            .map_err(|finding| GeneratorsError::Invalid {
+                findings_json: to_json(&[finding]),
             })
     }))
     .unwrap_or_else(|payload| {
@@ -486,27 +487,39 @@ mod tests {
         assert_eq!(fredoka["group"], "rounded");
 
         let Err(GeneratorsError::Invalid { findings_json }) =
-            register_font("ffi-junk".into(), vec![1, 2, 3])
+            register_font("device-ffi-junk".into(), vec![1, 2, 3])
         else {
             panic!("junk bytes registered");
         };
         assert_eq!(findings(&findings_json)[0].key, "text.invalid_font");
 
         let bytes = include_bytes!("../../../../third_party/fonts/pacifico/Pacifico-Regular.ttf");
-        let info: Value =
-            serde_json::from_str(&register_font("ffi-pacifico".into(), bytes.to_vec()).unwrap())
-                .unwrap();
-        assert_eq!(info["id"], "ffi-pacifico");
+        let info: Value = serde_json::from_str(
+            &register_font("device-ffi-pacifico".into(), bytes.to_vec()).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(info["id"], "device-ffi-pacifico");
         assert_eq!(info["bundled"], false);
         let Err(GeneratorsError::Invalid { findings_json }) =
-            register_font("ffi-pacifico".into(), bytes.to_vec())
+            register_font("device-ffi-pacifico".into(), bytes.to_vec())
         else {
             panic!("an id registered twice");
         };
-        assert_eq!(findings(&findings_json)[0].key, "text.bad_font_id");
+        let refused = &findings(&findings_json)[0];
+        assert_eq!(refused.key, "text.bad_font_id");
+        assert_eq!(refused.arguments["reason"], "taken");
+        let Err(GeneratorsError::Invalid { findings_json }) =
+            register_font("pacifico-2".into(), bytes.to_vec())
+        else {
+            panic!("an id without device- registered");
+        };
+        assert_eq!(
+            findings(&findings_json)[0].arguments["reason"],
+            "not_device"
+        );
         let out = check(
             "name-plate".into(),
-            r#"{"text": "Emma", "font": "ffi-pacifico"}"#.into(),
+            r#"{"text": "Emma", "font": "device-ffi-pacifico"}"#.into(),
             "".into(),
         );
         assert_eq!(out, "[]");

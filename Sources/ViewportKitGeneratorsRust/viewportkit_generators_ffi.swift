@@ -1412,9 +1412,10 @@ public func manifests() -> String  {
 /**
  * Adds a font file (TrueType or OpenType), such as one of the device's own, under `id`, so a
  * text generator's `font` setting can name it; returns its entry as in [`fonts`], as JSON.
- * A taken or empty id (`text.bad_font_id`) or bytes that aren't a usable font
- * (`text.invalid_font`, `reason`) come back as [`GeneratorsError::Invalid`] with that one
- * finding.
+ * The id starts with `device-` and has at most 200 characters, so a bundled font added later
+ * never takes an id a saved model names. A refused font comes back as
+ * [`GeneratorsError::Invalid`] with one finding: `text.bad_font_id` (`font`, `reason`:
+ * `not_device`, `too_long` or `taken`) or `text.invalid_font` (`reason`).
  */
 public func registerFont(id: String, bytes: Data)throws  -> String  {
     return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeGeneratorsError_lift) {
@@ -1455,7 +1456,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_viewportkit_generators_ffi_checksum_func_manifests() != 19711) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_viewportkit_generators_ffi_checksum_func_register_font() != 55062) {
+    if (uniffi_viewportkit_generators_ffi_checksum_func_register_font() != 42415) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_viewportkit_generators_ffi_checksum_method_cancelhandle_cancel() != 19477) {
