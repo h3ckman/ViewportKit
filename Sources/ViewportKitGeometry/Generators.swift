@@ -16,8 +16,9 @@ import ViewportKitGeneratorsRust
 /// ```
 ///
 /// Builds run on Dispatch threads of their own, off the main actor and off Swift
-/// concurrency's shared threads, at most one per active processor at a time (later ones wait
-/// their turn), and stop early when their task is cancelled, so an editor can cancel a stale
+/// concurrency's shared threads, at most ``maxConcurrentBuilds`` at a time (one fewer than the
+/// active processors, so one core stays free for the app; later ones wait their turn), and stop
+/// early when their task is cancelled, so an editor can cancel a stale
 /// build when a value changes.
 ///
 /// The text generators' `font` setting names a font in ``fonts``: the bundled ones, and any the
@@ -95,8 +96,8 @@ public enum Generators {
 
     /// Checks the values and builds the parts on a thread of its own: a Dispatch thread, never
     /// the main actor and never one of the threads Swift concurrency shares, so builds that take
-    /// seconds can run side by side without starving other tasks. At most one build per active
-    /// processor runs at once; the rest wait their turn.
+    /// seconds can run side by side without starving other tasks. At most
+    /// ``maxConcurrentBuilds`` run at once; the rest wait their turn.
     ///
     /// Cancelling the calling task stops the build at its next step and throws
     /// `CancellationError`; a task cancelled before the call, or while its build waits its turn,
@@ -135,14 +136,19 @@ public enum Generators {
         }
     }
 
+    /// The most builds that run at once: one fewer than the active processors (at least one), so
+    /// a core stays free for the app's interface while long builds run. Later builds wait their
+    /// turn.
+    public static let maxConcurrentBuilds = max(1, ProcessInfo.processInfo.activeProcessorCount - 1)
+
     /// Where builds run: Dispatch's own threads, so a long build never holds one of the threads
-    /// Swift concurrency shares between tasks, and at most one build per active processor, so
-    /// many builds at once neither start a thread each nor slow each other down.
+    /// Swift concurrency shares between tasks, and at most ``maxConcurrentBuilds``, so many
+    /// builds at once neither start a thread each nor take every core.
     private static let buildQueue: OperationQueue = {
         let queue = OperationQueue()
         queue.name = "ViewportKitGeometry.build"
         queue.qualityOfService = .userInitiated
-        queue.maxConcurrentOperationCount = max(1, ProcessInfo.processInfo.activeProcessorCount)
+        queue.maxConcurrentOperationCount = maxConcurrentBuilds
         return queue
     }()
 
