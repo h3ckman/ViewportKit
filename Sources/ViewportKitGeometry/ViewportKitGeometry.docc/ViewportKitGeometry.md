@@ -33,6 +33,7 @@ pinned to a release from before it) this module isn't there.
 
 - ``Generators``
 - ``GeneratorManifest``
+- ``GeneratorFont``
 
 ### Values and context
 

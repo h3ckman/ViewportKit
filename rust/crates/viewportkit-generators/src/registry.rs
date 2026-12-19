@@ -42,11 +42,6 @@ impl Registry {
         Registry::default()
     }
 
-    /// The generators the core ships.
-    pub fn shipped() -> Registry {
-        Registry::new()
-    }
-
     pub fn register<G: Generator + Build>(&mut self) -> Result<(), DuplicateGenerator> {
         let id = G::info().id;
         if self.entries.iter().any(|e| e.id == id) {

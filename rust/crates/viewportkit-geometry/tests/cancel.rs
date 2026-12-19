@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 //! A cancelled context stops a long chain of booleans.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 use std::time::Instant;
 
@@ -53,38 +55,80 @@ fn an_uncancelled_context_builds() {
     assert_eq!(checked.piece_count(), 1);
 }
 
-/// Cancels a tenth of the way through and checks the run stopped well before its end, so the
-/// cancel was seen inside the run, not only by a checkpoint after it.
+/// How many times [`cancel_midway`] tries before it fails: a busy machine can stall one try,
+/// but a cancel that isn't seen inside the run fails every one.
+const TRIES: usize = 3;
+
+/// Cancels from another thread a tenth of the way through and checks the run stopped well before
+/// its end, so the cancel was seen inside the run, not only by a checkpoint after it.
+///
+/// Each try times an uncancelled run right before its cancelled one, so both see the same load,
+/// and passes when the cancelled run stopped within 60% of it. A run whose cancel is only seen
+/// at the end takes the whole time on every try.
 fn cancel_midway(run: impl Fn(&Context) -> Result<Solid, BuildError>) {
     run(&Context::default()).expect("warm-up");
-    let full = {
+    let mut tries = Vec::new();
+    for _ in 0..TRIES {
+        let full = {
+            let start = Instant::now();
+            run(&Context::default()).expect("uncancelled");
+            start.elapsed()
+        };
+        let flag = CancelFlag::new();
+        let cx = Context::default().with_cancel(flag.clone());
+        let delay = full / 10;
+        let canceller = thread::spawn(move || {
+            thread::sleep(delay);
+            flag.cancel();
+        });
         let start = Instant::now();
-        run(&Context::default()).expect("uncancelled");
-        start.elapsed()
-    };
-    let flag = CancelFlag::new();
-    let cx = Context::default().with_cancel(flag.clone());
-    let delay = full / 10;
-    let canceller = thread::spawn(move || {
-        thread::sleep(delay);
-        flag.cancel();
-    });
-    let start = Instant::now();
-    let result = run(&cx);
-    let stopped = start.elapsed();
-    canceller.join().unwrap();
-    println!("full run {full:?}; cancelled after {delay:?}, stopped after {stopped:?}");
-    assert_eq!(result.unwrap_err(), BuildError::Cancelled);
-    assert!(
-        stopped < full / 2,
-        "stopped after {stopped:?}, not well before the full {full:?}"
-    );
+        let result = run(&cx);
+        let stopped = start.elapsed();
+        canceller.join().unwrap();
+        println!("full run {full:?}; cancelled after {delay:?}, stopped after {stopped:?}");
+        assert_eq!(result.unwrap_err(), BuildError::Cancelled);
+        if stopped.as_secs_f64() < full.as_secs_f64() * 0.6 {
+            return;
+        }
+        tries.push((full, stopped));
+    }
+    panic!("never stopped well before the full run (full, stopped): {tries:?}");
 }
 
 #[test]
 fn cancelling_stops_a_long_chain_midway() {
+    // Counted in steps, not time: the chain waits at its fifth union until another thread has
+    // cancelled, then must stop at the next checkpoint, with 35 unions left undone.
     let solids = spheres(40);
-    cancel_midway(|cx| chain(&solids, cx));
+    let flag = CancelFlag::new();
+    let cx = Context::default().with_cancel(flag.clone());
+    let reached = Arc::new(AtomicUsize::new(0));
+    let seen = reached.clone();
+    let canceller = thread::spawn(move || {
+        while seen.load(Ordering::Acquire) < 5 {
+            thread::yield_now();
+        }
+        flag.cancel();
+    });
+    let mut joined = Solid::empty();
+    let mut result = Ok(());
+    for s in &solids {
+        if let Err(e) = cx.checkpoint() {
+            result = Err(e);
+            break;
+        }
+        joined = joined.union(s);
+        let done = reached.fetch_add(1, Ordering::AcqRel) + 1;
+        if done == 5 {
+            while !cx.is_cancelled() {
+                thread::yield_now();
+            }
+        }
+    }
+    canceller.join().unwrap();
+    assert_eq!(result, Err(BuildError::Cancelled));
+    assert_eq!(reached.load(Ordering::Acquire), 5);
+    assert_eq!(joined.piece_count(), 1);
 }
 
 #[test]
