@@ -30,7 +30,7 @@ struct RenderSceneTests {
     @Test func drawsAPlateOffscreen() throws {
         guard let context = RenderContext.shared, let scene = RenderScene(context: context) else { return }
         try scene.setBed(size: [200, 200, 200], gridStep: 10)
-        let corners: [SIMD3<Float>] = (0..<8).map { k in SIMD3(Float(k & 1), Float((k >> 1) & 1), Float((k >> 2) & 1)) * 30 }
+        let corners: [SIMD3<Float>] = [[0, 0, 0], [30, 0, 0], [0, 30, 0], [30, 30, 0], [0, 0, 30], [30, 0, 30], [0, 30, 30], [30, 30, 30]]
         let indices: [UInt32] = [0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 1, 4, 1, 5, 4, 2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5]
         let id = try scene.addMesh(positions: corners, indices: indices)
         var at = matrix_identity_float4x4
