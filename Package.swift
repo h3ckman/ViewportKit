@@ -27,30 +27,36 @@ let realityKitTargets: [Target] = []
 #endif
 
 // The Rust library (rust/crates/viewportkit-ffi, VK-14): one XCFramework holding the readers
-// (forge D-53) and the wgpu renderer (forge D-56), so an app carries one copy of Rust's std.
+// (forge D-53), the wgpu renderer (forge D-56) and the generators with the geometry core
+// (forge D-61), so an app carries one copy of Rust's std.
 // Its headers declare the C modules Swift imports: viewportkit_formats_ffiFFI (the readers'
-// UniFFI bindings in ViewportKitFormatsRust) and ViewportKitRenderFFI (the renderer's C API).
+// UniFFI bindings in ViewportKitFormatsRust), viewportkit_generators_ffiFFI (the generators'
+// bindings in ViewportKitGeneratorsRust) and ViewportKitRenderFFI (the renderer's C API).
 // It's the local build from scripts/build-ffi.sh when it exists, else the release
 // rust/ffi.lock.json names. Until the first release with that lock, the two XCFrameworks from
 // before VK-14 that rust/formats.lock.json and rust/render.lock.json name stand in, so
-// consumers keep building; the release that writes rust/ffi.lock.json deletes them.
+// consumers keep building; the release that writes rust/ffi.lock.json deletes them. They have
+// no generators, so ViewportKitGeometry exists only with the one library.
 // With none of these, ViewportKitFormats reads with its Swift readers and there's no renderer.
 struct RustLibrary {
     /// The binary targets, and the one that provides each C module.
     var binaries: [Target]
     var readers: String?
     var renderer: String?
+    /// The generators and geometry core, only in the one library.
+    var generators: String?
 }
 
 func rustLibrary() -> RustLibrary {
     if let ffi = rustBinary("ViewportKitFFI", lock: "ffi.lock.json") {
-        return RustLibrary(binaries: [ffi], readers: "ViewportKitFFI", renderer: "ViewportKitFFI")
+        return RustLibrary(binaries: [ffi], readers: "ViewportKitFFI", renderer: "ViewportKitFFI",
+                           generators: "ViewportKitFFI")
     }
     let readers = rustBinary("ViewportKitFormatsFFI", lock: "formats.lock.json", local: false)
     let renderer = rustBinary("ViewportKitRenderFFI", lock: "render.lock.json", local: false)
     return RustLibrary(binaries: [readers, renderer].compactMap { $0 },
                        readers: readers.map { _ in "ViewportKitFormatsFFI" },
-                       renderer: renderer.map { _ in "ViewportKitRenderFFI" })
+                       renderer: renderer.map { _ in "ViewportKitRenderFFI" }, generators: nil)
 }
 
 /// A Rust XCFramework: the local build in rust/build when it exists (and `local` allows it),
@@ -114,6 +120,23 @@ func wgpuRenderer(_ ffi: RustLibrary) -> (products: [Product], targets: [Target]
 
 let wgpu = wgpuRenderer(rustFFI)
 
+// ViewportKitGeometry is the generators' Swift API (parts from values, the geometry core),
+// over their UniFFI bindings in ViewportKitGeneratorsRust.
+func geometry(_ ffi: RustLibrary) -> (products: [Product], targets: [Target]) {
+    #if canImport(Darwin)
+    guard let binary = ffi.generators else { return ([], []) }
+    return ([.library(name: "ViewportKitGeometry", targets: ["ViewportKitGeometry"])],
+            [.target(name: "ViewportKitGeneratorsRust", dependencies: [.target(name: binary)],
+                     linkerSettings: rustLinker()),
+             .target(name: "ViewportKitGeometry", dependencies: ["ViewportKitFormats", "ViewportKitGeneratorsRust"]),
+             .testTarget(name: "ViewportKitGeometryTests", dependencies: ["ViewportKitGeometry", "ViewportKitFormats"])])
+    #else
+    return ([], [])
+    #endif
+}
+
+let geometryKit = geometry(rustFFI)
+
 let package = Package(
     name: "ViewportKit",
     defaultLocalization: "en",
@@ -121,7 +144,7 @@ let package = Package(
     products: [
         .library(name: "ViewportKit", targets: ["ViewportKit"]),
         .library(name: "ViewportKitFormats", targets: ["ViewportKitFormats"]),
-    ] + realityKitProducts + wgpu.products,
+    ] + realityKitProducts + wgpu.products + geometryKit.products,
     targets: [
         .target(name: "ViewportKit", exclude: appleExcludes, resources: appleResources),
         .testTarget(name: "ViewportKitTests", dependencies: ["ViewportKit"]),
@@ -129,5 +152,5 @@ let package = Package(
         // readers otherwise, Model I/O for USD.
         .target(name: "ViewportKitFormats", dependencies: ["ViewportKit"] + rust.dependencies),
         .testTarget(name: "ViewportKitFormatsTests", dependencies: ["ViewportKitFormats"]),
-    ] + rustFFI.binaries + rust.targets + realityKitTargets + wgpu.targets
+    ] + rustFFI.binaries + rust.targets + realityKitTargets + wgpu.targets + geometryKit.targets
 )
