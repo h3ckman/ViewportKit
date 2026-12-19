@@ -10,6 +10,7 @@
 //! The behaviour is ViewportKit's spec (`docs/spec.md`, "Formats"); the fixtures and expected
 //! values in `spec/formats` are the conformance suite every implementation passes.
 #![forbid(unsafe_code)]
+#![deny(missing_docs)]
 
 mod gltf;
 mod obj;
@@ -22,10 +23,15 @@ use std::fmt;
 /// The formats these readers handle. USD is read by the platform (Model I/O on Apple).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Format {
+    /// STL, binary or ASCII.
     Stl,
+    /// Wavefront OBJ.
     Obj,
+    /// PLY, binary or ASCII.
     Ply,
+    /// 3MF.
     ThreeMf,
+    /// glTF 2.0, JSON (`.gltf`) or binary (`.glb`).
     Gltf,
 }
 
@@ -46,11 +52,17 @@ impl Format {
 /// A length unit, as files state them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Unit {
+    /// Micrometres.
     Micrometers,
+    /// Millimetres.
     Millimeters,
+    /// Centimetres.
     Centimeters,
+    /// Metres.
     Meters,
+    /// Inches.
     Inches,
+    /// Feet.
     Feet,
 }
 
@@ -71,7 +83,9 @@ impl Unit {
 /// Which axis a file treats as up.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum UpAxis {
+    /// Y is up, as in glTF.
     Y,
+    /// Z is up, as in printing formats.
     Z,
 }
 
@@ -99,6 +113,7 @@ impl Default for ReadOptions {
 /// One part of a file: an STL, an OBJ group, a 3MF build item's mesh, a glTF primitive.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Part {
+    /// The part's name in the file, when it has one.
     pub name: Option<String>,
     /// Millimetres, Z up.
     pub positions: Vec<[f32; 3]>,
@@ -113,6 +128,7 @@ pub struct Part {
 }
 
 impl Part {
+    /// The number of triangles.
     pub fn triangle_count(&self) -> usize {
         self.indices.len() / 3
     }
@@ -121,13 +137,16 @@ impl Part {
 /// A mesh read from a file.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Mesh {
+    /// The parts, in the file's order.
     pub parts: Vec<Part>,
     /// The unit the file was written in (values are converted to millimetres).
     pub source_unit: Unit,
+    /// The format the mesh was read from.
     pub format: Format,
 }
 
 impl Mesh {
+    /// The number of triangles in every part.
     pub fn triangle_count(&self) -> usize {
         self.parts.iter().map(Part::triangle_count).sum()
     }
@@ -168,6 +187,7 @@ impl fmt::Display for FormatError {
 
 impl std::error::Error for FormatError {}
 
+/// A reader's result.
 pub type Result<T> = std::result::Result<T, FormatError>;
 
 pub(crate) fn malformed<T>(reason: impl Into<String>) -> Result<T> {
@@ -176,6 +196,7 @@ pub(crate) fn malformed<T>(reason: impl Into<String>) -> Result<T> {
 
 /// Files a format refers to by name (an OBJ's MTL library, a glTF's `.bin` buffers).
 pub trait Resources {
+    /// The bytes of the file with this name, or `None` if there's no such file.
     fn load(&self, name: &str) -> Option<Vec<u8>>;
 }
 
