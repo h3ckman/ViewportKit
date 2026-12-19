@@ -1570,6 +1570,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "viewportkit-scad-oracle"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "viewportkit-formats",
+ "viewportkit-geometry",
+ "viewportkit-mesh",
+]
+
+[[package]]
 name = "viewportkit-text"
 version = "0.1.0"
 dependencies = [
