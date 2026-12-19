@@ -314,8 +314,9 @@ import ViewportKitFormats
     }
 }
 
-/// Builds run on Dispatch's threads, side by side, each cancelled on its own.
-@Suite struct ParallelBuilds {
+/// Builds run on Dispatch's threads, side by side, each cancelled on its own. One test at a
+/// time: each fills the build queue, and the timed ones would otherwise measure the others' load.
+@Suite(.serialized) struct ParallelBuilds {
     /// Enough repeats that the build runs for seconds unless it's cancelled.
     static let slow: GeneratorValues = ["repeats": 10000]
 
@@ -351,7 +352,7 @@ import ViewportKitFormats
     }
 
     @Test func aBuildWaitingItsTurnThrowsAtOnceWhenCancelled() async throws {
-        let count = ProcessInfo.processInfo.activeProcessorCount
+        let count = Generators.maxConcurrentBuilds
         let busy = (0..<count).map { _ in Task { try await Generators.build("core-selftest", values: Self.slow) } }
         try await Task.sleep(for: .milliseconds(100))
         let waiting = Task { try await Generators.build("core-selftest", values: Self.slow) }
@@ -367,18 +368,20 @@ import ViewportKitFormats
     }
 
     @Test func longBuildsLeaveSwiftConcurrencysThreadsFree() async throws {
-        // One running build per core (the queue's bound) plus a few waiting their turn: the
-        // running ones show Swift concurrency's threads stay free, the waiting ones that the
-        // queue holds them back rather than parking a thread each.
-        let count = ProcessInfo.processInfo.activeProcessorCount + 3
+        // As many running builds as the queue allows, plus a few waiting their turn: the running
+        // ones show Swift concurrency's threads stay free, the waiting ones that the queue holds
+        // them back rather than parking a thread each.
+        let count = Generators.maxConcurrentBuilds + 3
         let slow = (0..<count).map { _ in Task { try await Generators.build("core-selftest", values: Self.slow) } }
         try await Task.sleep(for: .milliseconds(100))
         let start = ContinuousClock.now
         // At the builds' own priority, so it measures a blocked pool, not a lower-priority
         // task losing the CPU to them.
         let quick = await Task.detached(priority: .userInitiated) { 42 }.value
+        let probe = ContinuousClock.now - start
+        print("probe answered in \(probe)")
         #expect(quick == 42)
-        #expect(ContinuousClock.now - start < .seconds(1))
+        #expect(probe < .seconds(1))
         for task in slow { task.cancel() }
         for task in slow {
             await #expect(throws: CancellationError.self) { try await task.value }
