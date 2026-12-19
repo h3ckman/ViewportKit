@@ -16,6 +16,7 @@ crate-type = ["lib"]
 
 [dependencies]
 viewportkit-generators.workspace = true
+viewportkit-catalog.workspace = true
 viewportkit-geometry.workspace = true
 viewportkit-mesh.workspace = true
 serde.workspace = true
