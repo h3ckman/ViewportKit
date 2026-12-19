@@ -9,11 +9,16 @@ use crate::text::{lay_out, plate_outline, text_findings};
 /// The plate's outline.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, SettingEnum)]
 pub enum PlateShape {
+    /// A rectangle with square corners.
     Rectangle,
+    /// A rectangle with rounded corners.
     #[setting(title = "Rounded Rectangle")]
     Rounded,
+    /// A rectangle with half-circle ends.
     Pill,
+    /// An ellipse.
     Oval,
+    /// The letters' own outline, grown by the border.
     #[setting(title = "Follow the Letters")]
     FollowLetters,
 }
@@ -21,7 +26,9 @@ pub enum PlateShape {
 /// Whether the letters stand on the plate or are cut into it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, SettingEnum)]
 pub enum TextStyle {
+    /// The letters stand on the plate.
     Raised,
+    /// The letters are cut into the plate.
     #[setting(title = "Cut In")]
     CutIn,
 }

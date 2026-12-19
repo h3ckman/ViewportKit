@@ -40,7 +40,9 @@ pub enum Direction {
     /// From the text's script: right to left for Arabic or Hebrew, left to right otherwise.
     #[default]
     Auto,
+    /// Left to right.
     LeftToRight,
+    /// Right to left.
     RightToLeft,
 }
 
@@ -50,6 +52,7 @@ pub struct LayoutOptions {
     /// The height of a capital letter above the baseline, in millimetres: the top of the font's
     /// 'H' (or its OS/2 cap height where it has no 'H').
     pub cap_height: f64,
+    /// How lines line up with each other.
     pub align: Align,
     /// Baseline to baseline, as a multiple of the font's own line height (ascender − descender
     /// + line gap); 1 is the font's spacing.
@@ -59,6 +62,7 @@ pub struct LayoutOptions {
     pub letter_spacing: f64,
     /// The font's kerning (its `kern` feature); off sets letters by their advances alone.
     pub kerning: bool,
+    /// Which way the text runs.
     pub direction: Direction,
 }
 
@@ -124,6 +128,7 @@ pub struct TextOutline {
     pub scale: f64,
     /// Every glyph in visual order, line by line.
     pub glyphs: Vec<GlyphOutline>,
+    /// Each line, top to bottom.
     pub lines: Vec<Line>,
 }
 

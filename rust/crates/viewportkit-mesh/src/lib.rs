@@ -10,6 +10,7 @@
 //! No measure panics: a triangle whose index is past the end of `positions` is skipped by the
 //! sums and makes the mesh not watertight.
 #![forbid(unsafe_code)]
+#![deny(missing_docs)]
 
 use std::collections::HashMap;
 
@@ -27,7 +28,9 @@ pub struct Mesh {
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Bounds {
+    /// The lowest X, Y and Z.
     pub min: [f32; 3],
+    /// The highest X, Y and Z.
     pub max: [f32; 3],
 }
 
@@ -70,7 +73,9 @@ pub struct Stats {
     pub bounds: Option<Bounds>,
     /// Connected pieces.
     pub pieces: usize,
+    /// The number of triangles.
     pub triangles: usize,
+    /// Whether every edge joins exactly two triangles.
     pub watertight: bool,
 }
 
@@ -80,7 +85,12 @@ pub enum MeshError {
     /// The index count isn't a multiple of three.
     IndexCount(usize),
     /// An index points past the last position.
-    IndexOutOfRange { index: u32, positions: usize },
+    IndexOutOfRange {
+        /// The index.
+        index: u32,
+        /// How many positions there are.
+        positions: usize,
+    },
 }
 
 impl std::fmt::Display for MeshError {
@@ -97,6 +107,7 @@ impl std::fmt::Display for MeshError {
 impl std::error::Error for MeshError {}
 
 impl Mesh {
+    /// A mesh of these positions and triangles, as given.
     pub fn new(positions: Vec<[f32; 3]>, triangles: Vec<[u32; 3]>) -> Mesh {
         Mesh {
             positions,
@@ -165,10 +176,12 @@ impl Mesh {
         }
     }
 
+    /// Whether it has no triangles.
     pub fn is_empty(&self) -> bool {
         self.triangles.is_empty()
     }
 
+    /// The number of triangles.
     pub fn triangle_count(&self) -> usize {
         self.triangles.len()
     }

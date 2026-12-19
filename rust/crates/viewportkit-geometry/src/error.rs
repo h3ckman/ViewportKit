@@ -10,14 +10,20 @@ use viewportkit_generators::{BuildError, Finding};
 pub enum GeometryError {
     /// A size, radius, angle, point or factor was not a finite number, or a size was negative.
     /// `what` names the input, such as `cube.size`.
-    InvalidInput { what: &'static str },
+    InvalidInput {
+        /// The input, such as `cube.size`.
+        what: &'static str,
+    },
     /// A mesh given to [`crate::Solid::from_mesh`] isn't closed and manifold, or has an index past
     /// its last position.
     NotManifold,
     /// The build's context was cancelled.
     Cancelled,
     /// The kernel reported a failure, named as it names it.
-    Kernel { status: String },
+    Kernel {
+        /// The kernel's name for the failure.
+        status: String,
+    },
 }
 
 impl GeometryError {
