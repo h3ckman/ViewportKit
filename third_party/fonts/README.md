@@ -1,6 +1,6 @@
 # Bundled fonts
 
-The fonts the text generators offer on every platform (forge `docs/plans/generators.md` §10). `viewportkit-text` compiles these files in with its default `bundled-fonts` feature, so iOS, Android and the web draw the same bytes. Each folder holds one family's file and its licence, as published. They're never sold on their own.
+The fonts the text generators offer on every platform (forge `docs/plans/generators.md` §10). `viewportkit-text` compiles these files in with its default `bundled-fonts` feature, so iOS, Android and the web draw the same bytes. Each folder holds one family's file, most of them subset (and some instanced) as *Changes made* says, and its licence file as published. They're never sold on their own.
 
 ## Source
 Every file comes from the [google/fonts](https://github.com/google/fonts) repository at commit `ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9`, from `ofl/<family>/` or `apache/<family>/`, with the licence file beside it there (`OFL.txt` or `LICENSE.txt`).
@@ -8,7 +8,7 @@ Every file comes from the [google/fonts](https://github.com/google/fonts) reposi
 ## Changes made
 - **Variable fonts are instanced** to one weight with fontTools' instancer (`--static --update-name-table`), so the file holds that weight alone.
 - **Files are subset** to Latin (with Latin Extended), Greek and Cyrillic, plus common punctuation and symbols. Subsetting keeps every glyph shape, the shaping tables (`GSUB`, `GPOS`, `kern`) and the name table; it drops hinting, which printing doesn't use.
-- **Reserved Font Names:** five fonts' licences reserve their names: Allerta Stencil ("Allerta"), Dancing Script ("Dancing Script"), Leckerli One ("Leckerli", "Leckerli One"), Lobster ("Lobster") and Titan One ("Titan"). OFL §3 forbids a modified version from using a reserved name, so these files are exactly as google/fonts publishes them: neither subset nor instanced. Dancing Script stays variable; `viewportkit-text` draws it at weight 700.
+- **Reserved Font Names:** five fonts' licences reserve their names: Allerta Stencil ("Allerta"), Dancing Script ("Dancing Script"), Leckerli One ("Leckerli", "Leckerli One"), Lobster ("Lobster") and Titan One ("Titan" in its licence, which covers "Titan One", the name in the font's name table). OFL §3 forbids a modified version from using a reserved name, so these files are exactly as google/fonts publishes them: neither subset nor instanced. Dancing Script stays variable; `viewportkit-text` draws it at weight 700.
 
 The commands, with fontTools 4.69.1 (MIT), where `<axes>` is the instance in the table below:
 
@@ -31,7 +31,7 @@ Sizes in bytes; 2,449,252 in all.
 | `atkinson-hyperlegible-bold` | `atkinson-hyperlegible/AtkinsonHyperlegible-Bold.ttf` | `ofl/atkinsonhyperlegible/AtkinsonHyperlegible-Bold.ttf` | OFL-1.1 | none | subset | 33,560 | `a636f6148d37bb4fda34566194d5f08c0c8ebdd08181fe6a2fdb3034aaf0bce7` |
 | `fredoka-bold` | `fredoka/Fredoka-Bold.ttf` | `ofl/fredoka/Fredoka[wdth,wght].ttf` | OFL-1.1 | none | instance `wdth=100 wght=700`, subset | 38,296 | `ee29b087165583b15ba0099979d9bf71055f52078791f8a1789e4700a1e7f514` |
 | `nunito-black` | `nunito/Nunito-Black.ttf` | `ofl/nunito/Nunito[wght].ttf` | OFL-1.1 | none | instance `wght=900`, subset | 119,648 | `88fdf92ea2dc5e05ef5f7ffbab7b0a44759525bd2fda7286068215971515b11d` |
-| `titan-one` | `titan-one/TitanOne-Regular.ttf` | `ofl/titanone/TitanOne-Regular.ttf` | OFL-1.1 | Titan | unchanged | 55,712 | `563ff6de179bbd44bcd7d2a6c448d6dc3bf935834237cf1250e506e65cd86ff1` |
+| `titan-one` | `titan-one/TitanOne-Regular.ttf` | `ofl/titanone/TitanOne-Regular.ttf` | OFL-1.1 | Titan, Titan One | unchanged | 55,712 | `563ff6de179bbd44bcd7d2a6c448d6dc3bf935834237cf1250e506e65cd86ff1` |
 | `pacifico` | `pacifico/Pacifico-Regular.ttf` | `ofl/pacifico/Pacifico-Regular.ttf` | OFL-1.1 | none | subset | 200,992 | `d5aeffba3f6187a1eab3dea957988448246a2ec399015a8ca74d5dcbaf05d81d` |
 | `lobster` | `lobster/Lobster-Regular.ttf` | `ofl/lobster/Lobster-Regular.ttf` | OFL-1.1 | Lobster | unchanged | 406,076 | `d6568e697fd50cedc0be04d8aae4127fe95add607e7bff954ca88604be80c205` |
 | `leckerli-one` | `leckerli-one/LeckerliOne-Regular.ttf` | `ofl/leckerlione/LeckerliOne-Regular.ttf` | OFL-1.1 | Leckerli, Leckerli One | unchanged | 43,212 | `3f38ed99a07ab426eaa64c7d5773850a5dc8e6719b03125efce2cfbc82b083d7` |

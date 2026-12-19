@@ -18,6 +18,10 @@ const MAX_SEGMENTS_PER_CURVE: usize = 4096;
 /// The largest cap height a layout takes, in millimetres.
 pub const MAX_CAP_HEIGHT_MM: f64 = 10_000.0;
 
+/// The smallest cap height a layout takes, in millimetres: below it no printer draws a letter,
+/// and the flattening tolerance would be most of a glyph.
+pub const MIN_CAP_HEIGHT_MM: f64 = 0.5;
+
 /// Where each line sits against X = 0, measured by its advance (not its ink).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Align {
@@ -156,9 +160,11 @@ impl FontTable {
     /// joining forms, in the direction the options give. Curves are flattened to
     /// [`CHORD_ERROR_MM`].
     ///
-    /// Errors: an unknown font; text with nothing to draw; a cap height that isn't finite and
-    /// positive (at most [`MAX_CAP_HEIGHT_MM`]); a line spacing that isn't finite and at least 0;
-    /// a letter spacing that isn't finite; characters the font has no glyph for, listed.
+    /// Errors: an unknown font; text with nothing to draw (only spaces, line breaks, controls and
+    /// invisible characters such as U+200B); a cap height that isn't finite or lies outside
+    /// [`MIN_CAP_HEIGHT_MM`]...[`MAX_CAP_HEIGHT_MM`]; a line spacing that isn't finite and at
+    /// least 0; a letter spacing that isn't finite; characters the font has no glyph for after
+    /// shaping (so "e" + U+0301 is fine in a font with "é"), listed once each in text order.
     pub fn layout(
         &self,
         text: &str,
@@ -169,25 +175,15 @@ impl FontTable {
         let font = self.font(font_id).ok_or_else(|| TextError::UnknownFont {
             id: font_id.to_string(),
         })?;
-        if text.chars().all(char::is_whitespace) {
+        if !text.chars().any(needs_glyph) {
             return Err(TextError::EmptyText);
         }
         let face = font.face().ok_or(TextError::InvalidFont {
             reason: "not a TrueType or OpenType font",
         })?;
 
-        let mut missing: Vec<char> = Vec::new();
-        for c in text.chars() {
-            if needs_glyph(c) && face.glyph_index(c).is_none() && !missing.contains(&c) {
-                missing.push(c);
-            }
-        }
-        if !missing.is_empty() {
-            return Err(TextError::MissingGlyphs {
-                font: font_id.to_string(),
-                characters: missing,
-            });
-        }
+        // Characters shaping left without a glyph (glyph 0), by their index in the text.
+        let mut missing: Vec<(usize, char)> = Vec::new();
 
         let cap_units = cap_height_units(&face);
         let scale = options.cap_height / cap_units;
@@ -237,6 +233,9 @@ impl FontTable {
                 let shaped = rustybuzz::shape(&face, &features, buffer);
                 let infos = shaped.glyph_infos();
                 let positions = shaped.glyph_positions();
+                if infos.iter().any(|info| info.glyph_id == 0) {
+                    missing.extend(unshaped_characters(&face, line_text, infos, char_start));
+                }
                 for (i, (info, pos)) in infos.iter().zip(positions).enumerate() {
                     let glyph_id = info.glyph_id as u16;
                     let mut flat = Flattener::new(tolerance_units);
@@ -295,6 +294,20 @@ impl FontTable {
             char_start += line_chars + 1;
         }
 
+        if !missing.is_empty() {
+            missing.sort_unstable_by_key(|(index, _)| *index);
+            let mut characters: Vec<char> = Vec::new();
+            for (_, c) in missing {
+                if !characters.contains(&c) {
+                    characters.push(c);
+                }
+            }
+            return Err(TextError::MissingGlyphs {
+                font: font_id.to_string(),
+                characters,
+            });
+        }
+
         Ok(TextOutline {
             font_id: font_id.to_string(),
             cap_height: options.cap_height,
@@ -312,7 +325,7 @@ fn check_options(options: &LayoutOptions) -> Result<(), TextError> {
         letter_spacing,
         ..
     } = *options;
-    if !(cap_height.is_finite() && cap_height > 0.0 && cap_height <= MAX_CAP_HEIGHT_MM) {
+    if !(cap_height.is_finite() && (MIN_CAP_HEIGHT_MM..=MAX_CAP_HEIGHT_MM).contains(&cap_height)) {
         return Err(TextError::InvalidOption { what: "cap_height" });
     }
     if !(line_spacing.is_finite() && line_spacing >= 0.0) {
@@ -356,6 +369,47 @@ fn cap_height_units(face: &rustybuzz::Face<'_>) -> f64 {
     } else {
         0.7 * f64::from(face.units_per_em())
     }
+}
+
+/// The characters of the clusters shaping drew with glyph 0 (no glyph), with their index in the
+/// whole text: in each such cluster, those that need a glyph and that the font's character map
+/// lacks, or, when the map has them all (a substitution to glyph 0), every one that needs a glyph.
+/// A cluster of spaces or invisible characters alone is never reported.
+fn unshaped_characters(
+    face: &rustybuzz::Face<'_>,
+    line_text: &str,
+    infos: &[rustybuzz::GlyphInfo],
+    char_start: usize,
+) -> Vec<(usize, char)> {
+    let mut starts: Vec<usize> = infos.iter().map(|i| i.cluster as usize).collect();
+    starts.sort_unstable();
+    starts.dedup();
+    let mut out = Vec::new();
+    for info in infos.iter().filter(|i| i.glyph_id == 0) {
+        let start = info.cluster as usize;
+        let end = starts
+            .iter()
+            .copied()
+            .find(|s| *s > start)
+            .unwrap_or(line_text.len());
+        let Some(cluster) = line_text.get(start..end) else {
+            continue;
+        };
+        let first = char_start + line_text[..start].chars().count();
+        let drawn: Vec<(usize, char)> = cluster
+            .chars()
+            .enumerate()
+            .filter(|(_, c)| needs_glyph(*c))
+            .map(|(k, c)| (first + k, c))
+            .collect();
+        let unmapped: Vec<(usize, char)> = drawn
+            .iter()
+            .copied()
+            .filter(|(_, c)| face.glyph_index(*c).is_none())
+            .collect();
+        out.extend(if unmapped.is_empty() { drawn } else { unmapped });
+    }
+    out
 }
 
 /// Whether a character must have a glyph of its own: not a control, a space or a default

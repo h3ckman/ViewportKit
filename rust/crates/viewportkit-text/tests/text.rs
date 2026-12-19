@@ -175,9 +175,55 @@ fn a_missing_character_is_reported() {
 }
 
 #[test]
+fn missing_glyphs_are_found_after_shaping() {
+    let fonts = FontTable::new();
+    // "e" + U+0301 composes to "é" in shaping, which every bundled font has, whether or not its
+    // character map holds the combining accent on its own.
+    for info in fonts.list() {
+        let outline = fonts
+            .layout("Re\u{301}my", &info.id, &at(10.0))
+            .unwrap_or_else(|e| panic!("{}: {e}", info.id));
+        assert!(!outline.contours().is_empty(), "{}", info.id);
+    }
+    // Archivo Black has "é" but no U+0301 of its own: with no precomposed "x́", the accent is
+    // what's missing.
+    assert_eq!(
+        fonts.layout("x\u{301}", "archivo-black", &at(10.0)),
+        Err(TextError::MissingGlyphs {
+            font: "archivo-black".into(),
+            characters: vec!['\u{301}'],
+        })
+    );
+    // A missing character is still reported as the text has it, once, in text order.
+    let err = fonts
+        .layout("☃a猫\n猫☃", "inter-bold", &at(10.0))
+        .unwrap_err();
+    assert_eq!(
+        err,
+        TextError::MissingGlyphs {
+            font: "inter-bold".into(),
+            characters: vec!['☃', '猫'],
+        }
+    );
+    // Invisible characters beside drawn ones are never missing.
+    fonts
+        .layout("Mi\u{200B}a\u{00A0}\u{200D}", "pacifico", &at(10.0))
+        .unwrap();
+    // The smallest cap height still lays out.
+    fonts.layout("Mia", "pacifico", &at(0.5)).unwrap();
+}
+
+#[test]
 fn empty_text_and_unknown_fonts_are_errors() {
     let fonts = FontTable::new();
-    for text in ["", " ", "\n \n"] {
+    for text in [
+        "",
+        " ",
+        "\n \n",
+        "\u{200B}",
+        "\u{00A0}",
+        " \u{200B}\u{00A0}\u{FEFF}\n",
+    ] {
         assert_eq!(
             fonts.layout(text, "pacifico", &at(10.0)),
             Err(TextError::EmptyText)
@@ -198,6 +244,8 @@ fn empty_text_and_unknown_fonts_are_errors() {
             "cap_height",
         ),
         (at(f64::NAN), "cap_height"),
+        (at(0.49), "cap_height"),
+        (at(10_001.0), "cap_height"),
         (
             LayoutOptions {
                 line_spacing: -1.0,
