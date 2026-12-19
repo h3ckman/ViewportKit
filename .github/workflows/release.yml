@@ -93,7 +93,7 @@ jobs:
         run: scripts/release-binaries.sh "$VERSION"
 
       - name: The committed Swift bindings match the crate
-        run: git diff --exit-code Sources/ViewportKitFormatsRust
+        run: git diff --exit-code Sources/ViewportKitFormatsRust Sources/ViewportKitGeneratorsRust
 
       - name: Swift tests against the new binary
         run: swift test
@@ -134,7 +134,8 @@ jobs:
           cp built/ffi.lock.json rust/
           # The new lock replaces the two from before VK-14 (scripts/release-binaries.sh).
           rm -f rust/formats.lock.json rust/render.lock.json
-          git add -A rust/ffi.lock.json rust/formats.lock.json rust/render.lock.json
+          # The whole folder, so a release after the first (old locks already gone) still matches.
+          git add -A -- rust/
           git diff --cached rust/ffi.lock.json
           if [ "$DRY_RUN" = true ]; then branch="release/$VERSION-dry-run-$GITHUB_RUN_ID"; else branch="release/$VERSION"; fi
           git config user.name "github-actions[bot]"
