@@ -528,6 +528,24 @@ fileprivate struct FfiConverterString: FfiConverter {
     }
 }
 
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterData: FfiConverterRustBuffer {
+    typealias SwiftType = Data
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Data {
+        let len: Int32 = try readInt(&buf)
+        return Data(try readBytes(&buf, count: Int(len)))
+    }
+
+    public static func write(_ value: Data, into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        writeBytes(&buf, value)
+    }
+}
+
 
 
 
@@ -1371,12 +1389,38 @@ public func coreVersion() -> String  {
 })
 }
 /**
+ * Every font the text generators can use, as a JSON array in picker order (bundled fonts first,
+ * then registered ones): each `{id, name, group, joins_letters, needs_big_sizes, bundled,
+ * license, sha256}`, `group` and `license` `null` for a registered font.
+ */
+public func fonts() -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_viewportkit_generators_ffi_fn_func_fonts($0
+    )
+})
+}
+/**
  * Every shipped generator's manifest (forge `spec/generator.schema.json`, format 2), as a JSON
  * array in the registry's order. Hidden generators aren't listed.
  */
 public func manifests() -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
     uniffi_viewportkit_generators_ffi_fn_func_manifests($0
+    )
+})
+}
+/**
+ * Adds a font file (TrueType or OpenType), such as one of the device's own, under `id`, so a
+ * text generator's `font` setting can name it; returns its entry as in [`fonts`], as JSON.
+ * A taken or empty id (`text.bad_font_id`) or bytes that aren't a usable font
+ * (`text.invalid_font`, `reason`) come back as [`GeneratorsError::Invalid`] with that one
+ * finding.
+ */
+public func registerFont(id: String, bytes: Data)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeGeneratorsError_lift) {
+    uniffi_viewportkit_generators_ffi_fn_func_register_font(
+        FfiConverterString.lower(id),
+        FfiConverterData.lower(bytes),$0
     )
 })
 }
@@ -1405,7 +1449,13 @@ private let initializationResult: InitializationResult = {
     if (uniffi_viewportkit_generators_ffi_checksum_func_core_version() != 35016) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_viewportkit_generators_ffi_checksum_func_fonts() != 8123) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_viewportkit_generators_ffi_checksum_func_manifests() != 19711) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_viewportkit_generators_ffi_checksum_func_register_font() != 55062) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_viewportkit_generators_ffi_checksum_method_cancelhandle_cancel() != 19477) {
