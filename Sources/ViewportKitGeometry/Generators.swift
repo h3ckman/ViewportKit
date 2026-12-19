@@ -46,13 +46,16 @@ public enum Generators {
     /// checks and shapes it.
     ///
     /// - Parameters:
-    ///   - id: The id to name it by: not empty, and not one ``fonts`` already has.
+    ///   - id: The id to name it by: it starts with `device-`, has at most 200 characters, and
+    ///     isn't one ``fonts`` already has. The prefix keeps a bundled font added in a later
+    ///     version from ever taking an id a saved model names.
     ///   - data: The font file's bytes: TrueType or OpenType (the first font of a collection),
     ///     with outlines and a character map.
     /// - Returns: The font as ``fonts`` now lists it, with the file's SHA-256.
-    /// - Throws: ``GeneratorError/invalid(_:)`` with one finding: `text.bad_font_id` (`font`) for
-    ///   an empty or taken id, or `text.invalid_font` (`reason`) for bytes that aren't a usable
-    ///   font; ``GeneratorError/panicked(_:)`` for a bug in the core.
+    /// - Throws: ``GeneratorError/invalid(_:)`` with one finding: `text.bad_font_id` (`font`,
+    ///   `reason`: `not_device`, `too_long` or `taken`) for an id the rules above refuse, checked
+    ///   before the bytes are read, or `text.invalid_font` (`reason`) for bytes that aren't a
+    ///   usable font; ``GeneratorError/panicked(_:)`` for a bug in the core.
     @discardableResult
     public static func registerFont(id: String, data: Data) throws -> GeneratorFont {
         let json: String

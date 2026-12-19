@@ -219,7 +219,7 @@ import ViewportKitFormats
 
     @Test func refusesBytesThatArentAFont() {
         do {
-            try Generators.registerFont(id: "garbage-\(UUID().uuidString)", data: Data([1, 2, 3, 4, 5]))
+            try Generators.registerFont(id: "device-garbage-\(UUID().uuidString)", data: Data([1, 2, 3, 4, 5]))
             Issue.record("garbage registered")
         } catch GeneratorError.invalid(let findings) {
             #expect(findings.map(\.key) == ["text.invalid_font"])
@@ -234,6 +234,21 @@ import ViewportKitFormats
         } catch {
             Issue.record("unexpected \(error)")
         }
+    }
+
+    @Test func refusesIdsOutsideTheDeviceRange() throws {
+        let data = try Data(contentsOf: Self.pacifico)
+        for id in ["pacifico-\(UUID().uuidString)", "my-font", "device-" + String(repeating: "x", count: 200)] {
+            do {
+                try Generators.registerFont(id: id, data: data)
+                Issue.record("\(id) registered")
+            } catch GeneratorError.invalid(let findings) {
+                #expect(findings.map(\.key) == ["text.bad_font_id"], "\(id)")
+            } catch {
+                Issue.record("unexpected \(error)")
+            }
+        }
+        #expect(!Generators.fonts.contains { $0.id == "my-font" })
     }
 
     @Test func readsFontsFromJSON() {
