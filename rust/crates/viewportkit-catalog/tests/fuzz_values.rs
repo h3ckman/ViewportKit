@@ -67,7 +67,17 @@ fn random_value(rng: &mut Rng, spec: &SettingSpec) -> Value {
                 let max = spec.effective_max_length() as u64 + 2;
                 let n = rng.below(max);
                 let text: String = (0..n)
-                    .map(|_| ['a', 'Z', ' ', 'i', 'é', '字', '😀', 'W'][rng.below(8) as usize])
+                    .map(|_| {
+                        // Controls, a soft hyphen and a zero-width space draw nothing; a line
+                        // break, rarer, is an error of its own.
+                        if rng.below(60) == 0 {
+                            return '\n';
+                        }
+                        [
+                            'a', 'Z', ' ', 'i', 'é', '字', '😀', 'W', '\u{0007}', '\u{00AD}',
+                            '\u{200B}',
+                        ][rng.below(11) as usize]
+                    })
                     .collect();
                 json!(text)
             }
