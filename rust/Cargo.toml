@@ -12,6 +12,7 @@ members = [
     "crates/viewportkit-mesh",
     "crates/viewportkit-generators",
     "crates/viewportkit-generators-derive",
+    "crates/viewportkit-generators-ffi",
     "crates/viewportkit-geometry",
 ]
 
@@ -28,6 +29,7 @@ viewportkit-formats = { path = "crates/viewportkit-formats" }
 viewportkit-mesh = { path = "crates/viewportkit-mesh" }
 viewportkit-generators = { path = "crates/viewportkit-generators" }
 viewportkit-generators-derive = { path = "crates/viewportkit-generators-derive" }
+viewportkit-geometry = { path = "crates/viewportkit-geometry" }
 # The geometry core (viewportkit-geometry): Manifold in pure Rust, from our fork, pinned by
 # commit. Default features only: no `parallel`, a build runs on one thread.
 manifold-rust = { git = "https://github.com/h3ckman/manifold-rust", rev = "8eb0202b0d3223aa89f170e5475b657335139ec9" }

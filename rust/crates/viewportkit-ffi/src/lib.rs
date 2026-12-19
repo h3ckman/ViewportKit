@@ -10,5 +10,7 @@
 
 #[cfg(feature = "formats")]
 pub use viewportkit_formats_ffi;
+#[cfg(feature = "generators")]
+pub use viewportkit_generators_ffi;
 #[cfg(feature = "render")]
 pub use viewportkit_render;
