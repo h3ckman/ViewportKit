@@ -6,6 +6,9 @@
 //! No panic crosses the boundary: each call catches one and returns it as an error (a build),
 //! an error finding (a check) or no manifests.
 //!
+//! The shipped generators are viewportkit-catalog's; [`fonts`] and [`register_font`] reach its
+//! font table, which the text generators' `font` setting names ids in.
+//!
 //! Besides the shipped generators there is one hidden one, [`selftest::ID`] (`core-selftest`),
 //! which [`manifests`] never lists but [`check`] and [`build`] find by id: each platform builds
 //! it to check its build of the core end to end.
@@ -26,7 +29,7 @@ uniffi::setup_scaffolding!();
 /// The shipped generators, the ones [`manifests`] lists.
 fn shipped() -> &'static Registry {
     static SHIPPED: OnceLock<Registry> = OnceLock::new();
-    SHIPPED.get_or_init(Registry::shipped)
+    SHIPPED.get_or_init(viewportkit_catalog::registry)
 }
 
 /// The generators found by id only.
@@ -201,6 +204,35 @@ pub fn core_version() -> String {
 #[uniffi::export]
 pub fn manifests() -> String {
     catch_unwind(|| to_json(&shipped().all())).unwrap_or_else(|_| "[]".to_owned())
+}
+
+/// Every font the text generators can use, as a JSON array in picker order (bundled fonts first,
+/// then registered ones): each `{id, name, group, joins_letters, needs_big_sizes, bundled,
+/// license, sha256}`, `group` and `license` `null` for a registered font.
+#[uniffi::export]
+pub fn fonts() -> String {
+    catch_unwind(|| to_json(&viewportkit_catalog::fonts())).unwrap_or_else(|_| "[]".to_owned())
+}
+
+/// Adds a font file (TrueType or OpenType), such as one of the device's own, under `id`, so a
+/// text generator's `font` setting can name it; returns its entry as in [`fonts`], as JSON.
+/// A taken or empty id (`text.bad_font_id`) or bytes that aren't a usable font
+/// (`text.invalid_font`, `reason`) come back as [`GeneratorsError::Invalid`] with that one
+/// finding.
+#[uniffi::export]
+pub fn register_font(id: String, bytes: Vec<u8>) -> Result<String, GeneratorsError> {
+    catch_unwind(AssertUnwindSafe(|| {
+        viewportkit_catalog::register_font(&id, bytes)
+            .map(|info| to_json(&info))
+            .map_err(|e| GeneratorsError::Invalid {
+                findings_json: to_json(&[e.finding().about("font")]),
+            })
+    }))
+    .unwrap_or_else(|payload| {
+        Err(GeneratorsError::Panicked {
+            reason: panic_reason(payload),
+        })
+    })
 }
 
 /// The findings for these values, as a JSON array: the values' own errors, or else the
@@ -417,6 +449,67 @@ mod tests {
             findings(&built.findings_json)[0].key,
             "parts.larger_than_bed"
         );
+    }
+
+    #[test]
+    fn the_catalog_is_listed() {
+        let listed: Vec<Value> = serde_json::from_str(&manifests()).unwrap();
+        let ids: Vec<&str> = listed.iter().map(|m| m["id"].as_str().unwrap()).collect();
+        assert_eq!(ids, ["text-keychain", "name-plate"]);
+        let built = build(
+            "text-keychain".into(),
+            r#"{"text": "Mia"}"#.into(),
+            "".into(),
+            CancelHandle::new(),
+        )
+        .unwrap();
+        assert!(built.parts[0].stats.watertight);
+        assert_eq!(built.parts[0].stats.pieces, 1);
+    }
+
+    #[test]
+    fn fonts_are_listed_and_registered() {
+        let listed: Vec<Value> = serde_json::from_str(&fonts()).unwrap();
+        let fredoka = listed.iter().find(|f| f["id"] == "fredoka-bold").unwrap();
+        for key in [
+            "id",
+            "name",
+            "group",
+            "joins_letters",
+            "needs_big_sizes",
+            "bundled",
+            "sha256",
+        ] {
+            assert!(fredoka.get(key).is_some(), "{key}");
+        }
+        assert_eq!(fredoka["bundled"], true);
+        assert_eq!(fredoka["group"], "rounded");
+
+        let Err(GeneratorsError::Invalid { findings_json }) =
+            register_font("ffi-junk".into(), vec![1, 2, 3])
+        else {
+            panic!("junk bytes registered");
+        };
+        assert_eq!(findings(&findings_json)[0].key, "text.invalid_font");
+
+        let bytes = include_bytes!("../../../../third_party/fonts/pacifico/Pacifico-Regular.ttf");
+        let info: Value =
+            serde_json::from_str(&register_font("ffi-pacifico".into(), bytes.to_vec()).unwrap())
+                .unwrap();
+        assert_eq!(info["id"], "ffi-pacifico");
+        assert_eq!(info["bundled"], false);
+        let Err(GeneratorsError::Invalid { findings_json }) =
+            register_font("ffi-pacifico".into(), bytes.to_vec())
+        else {
+            panic!("an id registered twice");
+        };
+        assert_eq!(findings(&findings_json)[0].key, "text.bad_font_id");
+        let out = check(
+            "name-plate".into(),
+            r#"{"text": "Emma", "font": "ffi-pacifico"}"#.into(),
+            "".into(),
+        );
+        assert_eq!(out, "[]");
     }
 
     #[test]
