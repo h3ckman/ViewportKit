@@ -13,13 +13,21 @@ use crate::TextError;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FontGroup {
+    /// Heavy sans-serif letters.
     Bold,
+    /// Letters with rounded ends.
     Rounded,
+    /// Joined, handwritten letters.
     Script,
+    /// Letters with block serifs.
     Slab,
+    /// Letters with gaps, so their insides stay attached.
     Stencil,
+    /// Decorative letters for headings.
     Display,
+    /// Letters of one width.
     Mono,
+    /// Letters made to be easy to tell apart.
     Legible,
 }
 

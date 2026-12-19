@@ -252,6 +252,7 @@ impl Solid {
         self.kernel.surface_area()
     }
 
+    /// The number of triangles in its surface.
     pub fn triangle_count(&self) -> usize {
         self.kernel.num_tri()
     }
@@ -356,14 +357,17 @@ impl Solid {
         }
     }
 
+    /// The volume in either solid.
     pub fn union(&self, other: &Solid) -> Solid {
         self.with(other, OpType::Add)
     }
 
+    /// The volume in this solid and not in `other`.
     pub fn difference(&self, other: &Solid) -> Solid {
         self.with(other, OpType::Subtract)
     }
 
+    /// The volume in both solids.
     pub fn intersection(&self, other: &Solid) -> Solid {
         self.with(other, OpType::Intersect)
     }
@@ -437,6 +441,7 @@ impl Solid {
         Solid::from_kernel(Manifold::from_impl(joined))
     }
 
+    /// The solid moved by `offset`, in millimetres.
     pub fn translate(&self, offset: [f64; 3]) -> Solid {
         if self.error.is_some() {
             return self.clone();

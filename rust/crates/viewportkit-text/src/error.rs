@@ -8,18 +8,35 @@ use viewportkit_generators::{BuildError, Finding};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TextError {
     /// No font in the table has this id.
-    UnknownFont { id: String },
+    UnknownFont {
+        /// The id asked for.
+        id: String,
+    },
     /// The bytes aren't a font this crate can draw: not TrueType or OpenType, or without outlines.
-    InvalidFont { reason: &'static str },
+    InvalidFont {
+        /// What's wrong with the bytes.
+        reason: &'static str,
+    },
     /// A font with this id is already in the table, or the id is empty.
-    BadFontId { id: String },
+    BadFontId {
+        /// The id given.
+        id: String,
+    },
     /// The font has no glyph for these characters, each listed once in the order they appear.
-    MissingGlyphs { font: String, characters: Vec<char> },
+    MissingGlyphs {
+        /// The font's id.
+        font: String,
+        /// The characters it can't draw.
+        characters: Vec<char>,
+    },
     /// The text has nothing to draw: it's empty or only spaces and line breaks.
     EmptyText,
     /// A layout option is out of range or not a finite number; `what` names it, such as
     /// `cap_height`.
-    InvalidOption { what: &'static str },
+    InvalidOption {
+        /// The option, such as `cap_height`.
+        what: &'static str,
+    },
 }
 
 impl TextError {

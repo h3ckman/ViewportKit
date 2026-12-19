@@ -61,11 +61,14 @@ impl Default for Extrude {
 /// The box around a shape.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rect {
+    /// The lowest X and Y.
     pub min: [f64; 2],
+    /// The highest X and Y.
     pub max: [f64; 2],
 }
 
 impl Rect {
+    /// Width and depth.
     pub fn size(&self) -> [f64; 2] {
         [self.max[0] - self.min[0], self.max[1] - self.min[1]]
     }
@@ -293,14 +296,17 @@ impl Shape {
         }
     }
 
+    /// The region in either shape.
     pub fn union(&self, other: &Shape) -> Shape {
         self.with(other, |a, b| a.union(b))
     }
 
+    /// The region in this shape and not in `other`.
     pub fn difference(&self, other: &Shape) -> Shape {
         self.with(other, |a, b| a.difference(b))
     }
 
+    /// The region in both shapes.
     pub fn intersection(&self, other: &Shape) -> Shape {
         self.with(other, |a, b| a.intersection(b))
     }
@@ -314,6 +320,7 @@ impl Shape {
         Shape::from_section(CrossSection::batch_boolean(&sections, OpType::Add))
     }
 
+    /// The shape moved by `offset`, in millimetres.
     pub fn translate(&self, offset: [f64; 2]) -> Shape {
         if self.error.is_some() {
             return self.clone();

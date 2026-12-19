@@ -9,8 +9,11 @@ use crate::text::{lay_out, plate_outline, text_findings};
 /// Which end of the keychain the ring hole is on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, SettingEnum)]
 pub enum RingSide {
+    /// The ring hole is left of the letters.
     Left,
+    /// The ring hole is right of the letters.
     Right,
+    /// No ring hole.
     #[setting(title = "No Ring Hole")]
     None,
 }

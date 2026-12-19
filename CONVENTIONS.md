@@ -4,7 +4,11 @@ The rules for ViewportKit, for people and agents. [`AGENTS.md`](AGENTS.md) is th
 
 ## The rulebooks
 
-ViewportKit has no rulebooks of its own yet: its rules are all on this page. The doc rules are forge's [shared ones](https://github.com/h3ckman/forge/blob/main/docs/conventions/docs.md) (`DOC`). Another repo's rules are cited with its name first: "forge DOC-n", as with "forge D-46" (forge DOC-16).
+| Rulebook | Prefix | Covers |
+|---|---|---|
+| [`docs/conventions/rust.md`](docs/conventions/rust.md) | `RUST` | Every Rust change in `rust/crates/`: references, tools, docs, errors, `unsafe` |
+
+The other rules are on this page. The doc rules are forge's [shared ones](https://github.com/h3ckman/forge/blob/main/docs/conventions/docs.md) (`DOC`). Another repo's rules are cited with its name first: "forge DOC-n", as with "forge D-46" (forge DOC-16).
 
 ## Scope and shape
 
