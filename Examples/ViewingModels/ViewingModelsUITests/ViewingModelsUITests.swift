@@ -38,8 +38,8 @@ final class ViewingModelsUITests: XCTestCase {
     }
 
     /// A small file is on screen within a second, from the start of reading to the first
-    /// frame, as the sample's benchmark measures it (after RealityKit's first scene, which it
-    /// times on its own row).
+    /// frame, as the sample's benchmark measures it: into a scene already on screen, so building
+    /// the view isn't counted, and after RealityKit's first scene, which it times on its own row.
     @MainActor
     func testSmallFilesOnScreenWithinASecond() throws {
         let app = XCUIApplication()
