@@ -9,7 +9,7 @@ ViewportKit has no rulebooks of its own yet: its rules are all on this page. The
 ## Scope and shape
 
 ### 1. What belongs here
-Viewing and navigating 3D, and drawing it: one camera, one input layer, hit-testing and renderer protocols, overlays, and one wgpu renderer whose layers draw models, the bed and G-code from the move buffer in [`docs/spec.md`](docs/spec.md) (forge D-52, D-55, D-56). Model editing tools may live here too. Slicing, reading or checking G-code, and app features never do, and nothing here depends on SlicerKit.
+Reading, making, fixing and showing 3D (forge D-55): one camera, one input layer, hit-testing and renderer protocols, overlays, and one wgpu renderer whose layers draw models, the bed and G-code from the move buffer in [`docs/spec.md`](docs/spec.md) (forge D-52, D-56); the file readers; and the geometry core, which makes and fixes meshes, with the generators built on it. Model editing tools may live here too. Slicing, reading or checking G-code, and app features never do, and nothing here depends on SlicerKit.
 **Check:** Review.
 
 ### 2. Shaped like an Apple framework
@@ -31,7 +31,7 @@ They're pure logic and run on Linux in CI: write the test first.
 ## Licensing and hygiene
 
 ### 6. SPDX lines and licenses
-MPL-2.0; every source file starts with its SPDX line. Dependencies are Apple frameworks only, unless a decision says otherwise; check every new dependency, snippet or asset against forge D-23 before it lands.
+MPL-2.0; every source file starts with its SPDX line. Dependencies are Apple frameworks and the permissive Rust crates listed in [`rust/NOTICE.md`](rust/NOTICE.md), checked against forge D-23 (forge D-55); any other needs a decision. Check every new dependency, snippet or asset against forge D-23 before it lands.
 **Check:** Review.
 
 ### 7. No secrets or personal details
@@ -53,7 +53,7 @@ Contributions are MPL-2.0; sign off every commit under the [DCO](https://develop
 ## Ask first
 
 ### 11. Releases are routine; apps are Alex's
-ViewportKit releases and their binaries are routine library releases: publish them without asking once their tests pass (Alex, 2026-12-11), with the **Release** workflow on `main` (`gh workflow run release.yml -f version=X.Y.Z`; `dry_run=true` checks a change to that path without publishing). It builds both XCFrameworks with `scripts/release-binaries.sh`, commits the lock files, and publishes one release with the zips and `SHA256SUMS`. Ask Alex before anything that ships an app to the public (App Store, TestFlight, Google Play, announcements).
+ViewportKit releases and their binaries are routine library releases: publish them without asking once their tests pass (Alex, 2026-12-11), with the **Release** workflow on `main` (`gh workflow run release.yml -f version=X.Y.Z`; `dry_run=true` checks a change to that path without publishing). It builds the one XCFramework, `ViewportKitFFI` (VK-14), with `scripts/release-binaries.sh`, commits its lock file, `rust/ffi.lock.json`, and publishes one release with the zip and `SHA256SUMS`. Ask Alex before anything that ships an app to the public (App Store, TestFlight, Google Play, announcements).
 **Check:** Review.
 
 ## Git, issues and pull requests

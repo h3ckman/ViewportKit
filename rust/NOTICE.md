@@ -130,3 +130,42 @@ ViewportKit's one native library (`viewportkit-ffi`, shipped as `ViewportKitFFI.
 ### The G-code layer
 
 The G-code layer (`viewportkit-render`'s `layers::gcode`) adds no crates. It came from SlicerKit's `gpu/sk-gcode-render` (MPL-2.0, written from scratch). Its shaders port GCodeKitUI's own Metal shaders to WGSL. It contains no code from OrcaSlicer, PrusaSlicer, Bambu Studio or any other slicer. Tests only: `serde_json` (MIT OR Apache-2.0) reads the spec's vectors. Fuzzing only: `libfuzzer-sys` (MIT OR Apache-2.0, with LLVM's libFuzzer under Apache-2.0 WITH LLVM-exception).
+
+## The geometry core
+
+`viewportkit-mesh` and `viewportkit-generators` (the mesh type and the generator framework) link these crates, all permissive (checked against forge D-23; Unicode-3.0 and the proc-macro crates only at build time, through `viewportkit-generators-derive` and `serde_derive`). They add no crate the readers don't already list. Regenerate with `cargo tree -p viewportkit-generators -e normal,build --prefix none --format '{p} {l}'`.
+
+| Crate | Licence |
+|---|---|
+| itoa v1.0.19 | MIT OR Apache-2.0 |
+| memchr v2.8.4 | Unlicense OR MIT |
+| proc-macro2 v1.0.107 | MIT OR Apache-2.0 |
+| quote v1.0.47 | MIT OR Apache-2.0 |
+| serde v1.0.230 | MIT OR Apache-2.0 |
+| serde_core v1.0.230 | MIT OR Apache-2.0 |
+| serde_derive v1.0.230 | MIT OR Apache-2.0 |
+| serde_json v1.0.157 | MIT OR Apache-2.0 |
+| syn v2.0.119 | MIT OR Apache-2.0 |
+| syn v3.0.10 | MIT OR Apache-2.0 |
+| unicode-ident v1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 |
+| zmij v1.0.23 | MIT |
+
+The generators' manifests are built by our own derive rather than schemars, which the plan named; schemars isn't a dependency.
+
+### Geometry
+
+`viewportkit-geometry` (solids and 2D shapes for the generators) adds Manifold in pure Rust, from our fork [`h3ckman/manifold-rust`](https://github.com/h3ckman/manifold-rust) pinned by commit (`8eb0202b0d3223aa89f170e5475b657335139ec9`, version 0.19.9), and the crates it brings, all permissive (checked against forge D-23; `rustversion` only at build time, as a proc-macro). It contains no C++ Manifold code: the fork's `cpp-reference` submodule is fetched with it but never built. The crates below are the ones the geometry core above doesn't already list. Regenerate with `cargo tree -p viewportkit-geometry -e normal --prefix none --format '{p} {l}'`.
+
+| Crate | Licence |
+|---|---|
+| cfg-if v1.0.5 | MIT OR Apache-2.0 |
+| clipper2-rust v2.0.4 | BSL-1.0 |
+| dashu-base v0.5.1 | MIT OR Apache-2.0 |
+| dashu-int v0.5.1 | MIT OR Apache-2.0 |
+| dashu-ratio v0.5.1 | MIT OR Apache-2.0 |
+| manifold-rust v0.19.9 (git, h3ckman fork) | Apache-2.0 |
+| num-modular v0.6.5 | Apache-2.0 |
+| num-traits v0.2.19 | MIT OR Apache-2.0 |
+| rustc-hash v2.1.4 | Apache-2.0 OR MIT |
+| rustversion v1.0.23 | MIT OR Apache-2.0 |
+| static_assertions v1.1.0 | MIT OR Apache-2.0 |

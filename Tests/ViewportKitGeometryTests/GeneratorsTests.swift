@@ -1,0 +1,199 @@
+// SPDX-License-Identifier: MPL-2.0
+import Foundation
+import Testing
+import ViewportKitFormats
+@testable import ViewportKitGeometry
+
+/// The generators plan's G1 exit check, through Swift: the core's hidden self-test (a 20 mm cube
+/// minus a 96-gon of radius 5 mm, 22 mm long) builds watertight with the right volume and bounds.
+@Suite struct SelfTestBuild {
+    /// 8000 − 20 · (96 / 2) · 5² · sin(2π / 96).
+    static let volume = 6430.324898
+
+    @Test func buildsOneWatertightPart() async throws {
+        let result = try await Generators.build("core-selftest")
+        #expect(result.parts.count == 1)
+        let part = try #require(result.parts.first)
+        #expect(part.id == "body")
+        #expect(part.stats.isWatertight)
+        #expect(part.stats.pieceCount == 1)
+        #expect(result.findings.isEmpty)
+        #expect(result.mesh.parts.count == 1 && result.mesh.parts[0].name == "body")
+        // Checked here too, from the indices: every edge is met once each way.
+        let mesh = try #require(part.mesh.parts.first)
+        #expect(mesh.triangleCount == part.stats.triangleCount)
+        #expect(edgesPaired(mesh.indices, vertexCount: mesh.positions.count))
+    }
+
+    @Test func hasTheRightVolumeAndBounds() async throws {
+        let part = try #require(try await Generators.build("core-selftest").parts.first)
+        #expect(abs(part.stats.volume - Self.volume) / Self.volume < 0.001)
+        // The volume from Swift, from the positions and indices.
+        let mesh = try #require(part.mesh.parts.first)
+        #expect(abs(signedVolume(mesh) - Self.volume) / Self.volume < 0.001)
+        let bounds = try #require(part.stats.bounds)
+        let meshBounds = try #require(mesh.bounds)
+        for axis in 0..<3 {
+            #expect(abs(bounds.min[axis]) <= 0.001 && abs(bounds.max[axis] - 20) <= 0.001)
+            #expect(abs(meshBounds.min[axis]) <= 0.001 && abs(meshBounds.max[axis] - 20) <= 0.001)
+        }
+    }
+
+    @Test func aCancelledTaskThrowsCancellationError() async {
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await Generators.build("core-selftest")
+        }
+        await #expect(throws: CancellationError.self) { try await task.value }
+    }
+
+    @Test func buildsFromTheMainActor() async throws {
+        let result = try await MainActor.run { Task { try await Generators.build("core-selftest") } }.value
+        #expect(result.parts.count == 1)
+    }
+
+    @Test func returnsTheFilledValues() async throws {
+        let result = try await Generators.build("core-selftest", values: ["size": 30])
+        #expect(result.values == ["size": 30])
+        let bounds = try #require(result.parts.first?.stats.bounds)
+        #expect(abs(bounds.max.x - 30) <= 0.001)
+        #expect(try await Generators.build("core-selftest").values == ["size": 20])
+    }
+
+    @Test func warnsWhenThePartIsLargerThanTheBed() async throws {
+        let context = GeneratorContext(printer: .init(bed: .init(width: 10, depth: 10, height: 10)))
+        let result = try await Generators.build("core-selftest", context: context)
+        #expect(result.findings.map(\.key) == ["parts.larger_than_bed"])
+        #expect(result.findings.first?.severity == .warning)
+    }
+
+    @Test func badValuesThrowTheirFindings() async {
+        await #expect(throws: GeneratorError.self) { try await Generators.build("core-selftest", values: ["size": 2]) }
+        do {
+            _ = try await Generators.build("core-selftest", values: ["size": "big"])
+            Issue.record("expected invalid values")
+        } catch GeneratorError.invalid(let findings) {
+            #expect(findings.map(\.key) == ["values.wrong_type"])
+            #expect(findings.first?.settings == ["size"])
+        } catch {
+            Issue.record("unexpected \(error)")
+        }
+        await #expect(throws: GeneratorError.unknownGenerator("nope")) { try await Generators.build("nope") }
+        await #expect(throws: GeneratorError.self) {
+            try await Generators.build("core-selftest", values: ["size": .number(.infinity)])
+        }
+    }
+
+    private func edgesPaired(_ indices: [UInt32], vertexCount: Int) -> Bool {
+        var directed: [SIMD2<UInt32>: Int] = [:]
+        for t in stride(from: 0, to: indices.count, by: 3) {
+            let tri = [indices[t], indices[t + 1], indices[t + 2]]
+            guard tri.allSatisfy({ Int($0) < vertexCount }) else { return false }
+            for k in 0..<3 { directed[SIMD2(tri[k], tri[(k + 1) % 3]), default: 0] += 1 }
+        }
+        return !directed.isEmpty && directed.allSatisfy { edge, count in
+            count == 1 && directed[SIMD2(edge.y, edge.x)] == 1
+        }
+    }
+
+    private func signedVolume(_ part: ViewportMesh.Part) -> Double {
+        var sum = 0.0
+        for t in stride(from: 0, to: part.indices.count, by: 3) {
+            let a = SIMD3<Double>(part.positions[Int(part.indices[t])])
+            let b = SIMD3<Double>(part.positions[Int(part.indices[t + 1])])
+            let c = SIMD3<Double>(part.positions[Int(part.indices[t + 2])])
+            let cross = SIMD3(b.y * c.z - b.z * c.y, b.z * c.x - b.x * c.z, b.x * c.y - b.y * c.x)
+            sum += (a * cross).sum()
+        }
+        return sum / 6
+    }
+}
+
+@Suite struct GeneratorsCatalog {
+    @Test func listsTheShippedGenerators() {
+        // No generator ships before G2; the self-test is never listed.
+        #expect(Generators.all.isEmpty)
+        #expect(Generators.manifest("core-selftest") == nil)
+        #expect(Generators.coreVersion == "1.0")
+    }
+
+    @Test func readsManifests() throws {
+        let json = """
+        [{"format": 2, "id": "spacer", "version": 3, "core": "1.0", "title": "Spacer",
+          "summary": "A round spacer.", "category": "parts", "keywords": ["spacer", "washer"],
+          "settings": {"type": "object", "properties": {"height": {"type": "number", "title": "Height"}},
+                       "additionalProperties": false},
+          "form": {"groups": []}, "outputs": [{"id": "spacer", "title": "Spacer"}]}]
+        """
+        let manifests = Generators.manifests(fromJSON: json)
+        let manifest = try #require(manifests.first)
+        #expect(manifest.id == "spacer" && manifest.version == 3 && manifest.core == "1.0")
+        #expect(manifest.title == "Spacer" && manifest.summary == "A round spacer." && manifest.category == "parts")
+        #expect(manifest.keywords == ["spacer", "washer"])
+        #expect(manifest.value.object?["settings"]?.object?["properties"]?.object?["height"]?.object?["title"] == "Height")
+        #expect(Generators.manifests(fromJSON: "not json").isEmpty)
+    }
+
+    @Test func checksAnUnknownGenerator() {
+        let findings = Generators.check("no-such-generator")
+        #expect(findings == [GeneratorFinding(severity: .error, key: "generator.unknown",
+                                              arguments: ["id": "no-such-generator"])])
+        #expect(findings.first?.isError == true)
+    }
+
+    @Test func checksValues() {
+        #expect(Generators.check("core-selftest").isEmpty)
+        #expect(Generators.check("core-selftest", values: ["size": 50]).isEmpty)
+        let low = Generators.check("core-selftest", values: ["size": 2])
+        #expect(low.map(\.key) == ["values.below_minimum"])
+        #expect(low.first?.settings == ["size"])
+        #expect(Generators.check("core-selftest", values: ["colour": "red"]).map(\.key) == ["values.unknown_setting"])
+        #expect(Generators.check("core-selftest", values: ["size": .number(.nan)]).map(\.key) == ["values.not_json"])
+    }
+}
+
+@Suite struct GeneratorValueTests {
+    static let sample: GeneratorValues = [
+        "width": 40, "depth": 12.5, "label": "Screws \"M3\"\n\u{1}é", "rounded": true, "corner": nil,
+        "sizes": [1, 2.5, -3], "nested": ["a": [true, false], "b": ["c": "d"]], "tiny": 1e-7, "huge": 1e20,
+    ]
+
+    @Test func roundTripThroughJSON() throws {
+        let text = GeneratorValue.object(Self.sample).jsonString
+        let read = try GeneratorValue(json: Data(text.utf8))
+        #expect(read == .object(Self.sample))
+        // Foundation reads what we write, and we read what Foundation writes.
+        _ = try JSONSerialization.jsonObject(with: Data(text.utf8))
+        let encoded = try JSONEncoder().encode(Self.sample)
+        #expect(try JSONDecoder().decode([String: GeneratorValue].self, from: encoded) == Self.sample)
+    }
+
+    @Test func writeCompactSortedJSON() {
+        #expect(GeneratorValue.object(["b": 2, "a": [1.5, true, nil, "x"]]).jsonString == #"{"a":[1.5,true,null,"x"],"b":2}"#)
+        #expect(GeneratorValue.number(-0.0).jsonString == "0")
+    }
+
+    @Test func keepBooleansApartFromNumbers() throws {
+        let read = try GeneratorValue(json: Data(#"{"one": 1, "yes": true, "zero": 0, "no": false}"#.utf8))
+        #expect(read == ["one": 1, "yes": true, "zero": 0, "no": false])
+    }
+
+    @Test func roundTripThroughTheCore() async throws {
+        let result = try await Generators.build("core-selftest", values: ["size": 24.5])
+        #expect(result.values == ["size": 24.5])
+        let again = try await Generators.build("core-selftest", values: result.values)
+        #expect(again.values == result.values)
+    }
+
+    @Test func contextAsJSON() {
+        let context = GeneratorContext(printer: .init(bed: .init(width: 220, depth: 200, height: 250), nozzle: 0.4,
+                                                      fitClearance: 0.2, layerHeight: 0.2),
+                                       preferences: .init(material: "PLA"))
+        #expect(context.json == [
+            "printer": ["bed": ["width": 220, "depth": 200, "height": 250], "nozzle": 0.4, "fit_clearance": 0.2,
+                        "layer_height": 0.2],
+            "preferences": ["material": "PLA"],
+        ])
+        #expect(GeneratorContext().json == ["printer": [:], "preferences": [:]])
+    }
+}
