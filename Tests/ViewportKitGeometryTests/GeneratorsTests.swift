@@ -54,10 +54,10 @@ import ViewportKitFormats
 
     @Test func returnsTheFilledValues() async throws {
         let result = try await Generators.build("core-selftest", values: ["size": 30])
-        #expect(result.values == ["size": 30])
+        #expect(result.values == ["size": 30, "repeats": 1])
         let bounds = try #require(result.parts.first?.stats.bounds)
         #expect(abs(bounds.max.x - 30) <= 0.001)
-        #expect(try await Generators.build("core-selftest").values == ["size": 20])
+        #expect(try await Generators.build("core-selftest").values == ["size": 20, "repeats": 1])
     }
 
     @Test func warnsWhenThePartIsLargerThanTheBed() async throws {
@@ -180,7 +180,7 @@ import ViewportKitFormats
 
     @Test func roundTripThroughTheCore() async throws {
         let result = try await Generators.build("core-selftest", values: ["size": 24.5])
-        #expect(result.values == ["size": 24.5])
+        #expect(result.values == ["size": 24.5, "repeats": 1])
         let again = try await Generators.build("core-selftest", values: result.values)
         #expect(again.values == result.values)
     }
@@ -195,5 +195,56 @@ import ViewportKitFormats
             "preferences": ["material": "PLA"],
         ])
         #expect(GeneratorContext().json == ["printer": [:], "preferences": [:]])
+    }
+}
+
+/// Builds run on Dispatch's threads, side by side, each cancelled on its own.
+@Suite struct ParallelBuilds {
+    /// Enough repeats that the build runs for seconds unless it's cancelled.
+    static let slow: GeneratorValues = ["repeats": 10000]
+
+    @Test func manyBuildsCompleteTogether() async throws {
+        let sizes = stride(from: 12.0, through: 40.0, by: 2.0).map { $0 }
+        let results = try await withThrowingTaskGroup(of: (Double, GeneratorResult).self) { group in
+            for size in sizes {
+                group.addTask { (size, try await Generators.build("core-selftest", values: ["size": .number(size)])) }
+            }
+            return try await group.reduce(into: [Double: GeneratorResult]()) { $0[$1.0] = $1.1 }
+        }
+        #expect(results.count == sizes.count)
+        for (size, result) in results {
+            let part = try #require(result.parts.first)
+            #expect(part.stats.isWatertight)
+            #expect(abs((part.stats.bounds?.max.x ?? 0) - Float(size)) <= 0.001)
+        }
+    }
+
+    @Test func cancellingOneBuildLeavesTheOthers() async throws {
+        let slow = Task { try await Generators.build("core-selftest", values: Self.slow) }
+        let others = (0..<6).map { i in
+            Task { try await Generators.build("core-selftest", values: ["size": .number(20 + Double(i))]) }
+        }
+        try await Task.sleep(for: .milliseconds(50))
+        let cancelled = ContinuousClock.now
+        slow.cancel()
+        await #expect(throws: CancellationError.self) { try await slow.value }
+        #expect(ContinuousClock.now - cancelled < .seconds(2))
+        for task in others {
+            #expect(try await task.value.parts.first?.stats.isWatertight == true)
+        }
+    }
+
+    @Test func longBuildsLeaveSwiftConcurrencysThreadsFree() async throws {
+        let count = ProcessInfo.processInfo.activeProcessorCount * 2
+        let slow = (0..<count).map { _ in Task { try await Generators.build("core-selftest", values: Self.slow) } }
+        try await Task.sleep(for: .milliseconds(100))
+        let start = ContinuousClock.now
+        let quick = await Task.detached { 42 }.value
+        #expect(quick == 42)
+        #expect(ContinuousClock.now - start < .seconds(1))
+        for task in slow { task.cancel() }
+        for task in slow {
+            await #expect(throws: CancellationError.self) { try await task.value }
+        }
     }
 }

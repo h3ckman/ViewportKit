@@ -24,17 +24,24 @@ pub struct SelfTest {
     /// The length of each edge of the cube; the hole is 10 mm across.
     #[setting(group = "size", unit = "mm", range = 12.0..=100.0, default = 20.0)]
     pub size: f64,
+    /// How many times to make the part, checking for cancellation between, so a test can
+    /// cancel a build part-way; the result is the same.
+    #[setting(group = "size", range = 1..=10000, default = 1)]
+    pub repeats: u32,
 }
 
 impl Build for SelfTest {
     fn build(&self, cx: &Context) -> Result<Parts, BuildError> {
-        cx.checkpoint()?;
         let s = self.size;
-        let cube = Solid::cube([s, s, s]);
-        // A 96-gon, 1 mm past each face so the cut is clean.
-        let hole =
-            Solid::cylinder_segments(s + 2.0, 5.0, 5.0, 96).translate([s / 2.0, s / 2.0, -1.0]);
-        let body = cube.difference(&hole).check()?;
+        let mut body = Solid::empty();
+        for _ in 0..self.repeats.max(1) {
+            cx.checkpoint()?;
+            let cube = Solid::cube([s, s, s]);
+            // A 96-gon, 1 mm past each face so the cut is clean.
+            let hole =
+                Solid::cylinder_segments(s + 2.0, 5.0, 5.0, 96).translate([s / 2.0, s / 2.0, -1.0]);
+            body = cube.difference(&hole).check()?;
+        }
         cx.checkpoint()?;
         Ok(Parts::one("body", body.to_mesh()))
     }
