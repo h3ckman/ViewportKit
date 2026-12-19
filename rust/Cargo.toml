@@ -14,6 +14,7 @@ members = [
     "crates/viewportkit-generators-derive",
     "crates/viewportkit-generators-ffi",
     "crates/viewportkit-geometry",
+    "crates/viewportkit-text",
 ]
 
 [workspace.package]
@@ -49,6 +50,11 @@ pollster = "0.4"
 syn = { version = "2", features = ["full"] }
 quote = "1"
 proc-macro2 = "1"
+# Text (viewportkit-text): shaping with the Rust port of HarfBuzz, outlines with ttf-parser
+# (which rustybuzz re-exports), and SHA-256 for a font's identity. rustybuzz 0.20 builds on Rust
+# 1.85.1.
+rustybuzz = "0.20.1"
+sha2 = { version = "0.10.9", default-features = false }
 # Tests: shaders validated without a GPU, snapshots read and written as PNG.
 naga = { version = "=26.0.0", features = ["wgsl-in"] }
 png = "0.17"
