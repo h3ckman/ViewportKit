@@ -245,7 +245,8 @@ impl Mesh {
 
     /// Whether the mesh is closed and manifold: every edge is shared by exactly two triangles,
     /// which run along it in opposite directions. An empty mesh, a degenerate triangle or an
-    /// index out of range is not watertight.
+    /// index out of range is not watertight. Edges are compared by index, so two surfaces that
+    /// touch at one shared vertex still pass.
     pub fn is_watertight(&self) -> bool {
         if self.triangles.is_empty() || !self.indices_valid() {
             return false;
@@ -298,16 +299,21 @@ impl Mesh {
         }
     }
 
-    /// Adds `other`'s triangles to this mesh, as separate vertices.
+    /// Adds `other`'s triangles to this mesh, as separate vertices. An index `other` has out of
+    /// range stays out of range (`u32::MAX`), so it never points into this mesh's positions.
     pub fn append(&mut self, other: &Mesh) {
-        let base = self.positions.len() as u32;
+        let base = self.positions.len();
+        let count = other.positions.len();
         self.positions.extend_from_slice(&other.positions);
-        self.triangles.extend(
-            other
-                .triangles
-                .iter()
-                .map(|t| [t[0] + base, t[1] + base, t[2] + base]),
-        );
+        let shift = |i: u32| -> u32 {
+            if (i as usize) < count {
+                u32::try_from(base + i as usize).unwrap_or(u32::MAX)
+            } else {
+                u32::MAX
+            }
+        };
+        self.triangles
+            .extend(other.triangles.iter().map(|t| t.map(shift)));
     }
 
     /// The same mesh with exactly equal positions merged into one vertex, unused positions
