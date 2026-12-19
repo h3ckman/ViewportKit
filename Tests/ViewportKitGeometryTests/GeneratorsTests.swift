@@ -352,11 +352,16 @@ import ViewportKitFormats
     }
 
     @Test func longBuildsLeaveSwiftConcurrencysThreadsFree() async throws {
-        let count = ProcessInfo.processInfo.activeProcessorCount * 2
+        // One running build per core (the queue's bound) plus a few waiting their turn: the
+        // running ones show Swift concurrency's threads stay free, the waiting ones that the
+        // queue holds them back rather than parking a thread each.
+        let count = ProcessInfo.processInfo.activeProcessorCount + 3
         let slow = (0..<count).map { _ in Task { try await Generators.build("core-selftest", values: Self.slow) } }
         try await Task.sleep(for: .milliseconds(100))
         let start = ContinuousClock.now
-        let quick = await Task.detached { 42 }.value
+        // At the builds' own priority, so it measures a blocked pool, not a lower-priority
+        // task losing the CPU to them.
+        let quick = await Task.detached(priority: .userInitiated) { 42 }.value
         #expect(quick == 42)
         #expect(ContinuousClock.now - start < .seconds(1))
         for task in slow { task.cancel() }
