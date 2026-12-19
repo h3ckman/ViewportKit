@@ -2,7 +2,7 @@
 //! A cancelled context stops a long chain of booleans.
 
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use viewportkit_generators::{BuildError, CancelFlag, Context};
 use viewportkit_geometry::Solid;
@@ -53,7 +53,10 @@ fn an_uncancelled_context_builds() {
     assert_eq!(checked.piece_count(), 1);
 }
 
+/// Cancels a tenth of the way through and checks the run stopped well before its end, so the
+/// cancel was seen inside the run, not only by a checkpoint after it.
 fn cancel_midway(run: impl Fn(&Context) -> Result<Solid, BuildError>) {
+    run(&Context::default()).expect("warm-up");
     let full = {
         let start = Instant::now();
         run(&Context::default()).expect("uncancelled");
@@ -72,7 +75,10 @@ fn cancel_midway(run: impl Fn(&Context) -> Result<Solid, BuildError>) {
     canceller.join().unwrap();
     println!("full run {full:?}; cancelled after {delay:?}, stopped after {stopped:?}");
     assert_eq!(result.unwrap_err(), BuildError::Cancelled);
-    assert!(stopped < full + Duration::from_millis(50));
+    assert!(
+        stopped < full / 2,
+        "stopped after {stopped:?}, not well before the full {full:?}"
+    );
 }
 
 #[test]
