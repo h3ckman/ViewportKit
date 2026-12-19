@@ -25,6 +25,7 @@
 //! assert!(shape.extrude(2.0).to_mesh().is_watertight());
 //! ```
 #![forbid(unsafe_code)]
+#![deny(missing_docs)]
 
 mod bundled;
 mod error;

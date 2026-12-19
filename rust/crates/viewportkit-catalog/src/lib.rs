@@ -33,6 +33,7 @@
 //! assert_eq!(stats.pieces, 1);
 //! ```
 #![forbid(unsafe_code)]
+#![deny(missing_docs)]
 
 mod font_table;
 mod keychain;

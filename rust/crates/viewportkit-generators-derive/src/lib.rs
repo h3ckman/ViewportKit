@@ -5,6 +5,7 @@
 //! ordinary code in `viewportkit-generators`, built from those descriptions. What it can check
 //! from the source it checks at compile time: attribute names, units, kinds, context keys,
 //! groups, string lengths, the settings limit and `visible_when`'s three forms.
+#![deny(missing_docs)]
 
 use proc_macro::TokenStream;
 use proc_macro2::{Span, TokenStream as TokenStream2};

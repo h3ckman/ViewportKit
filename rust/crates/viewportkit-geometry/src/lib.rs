@@ -31,6 +31,7 @@
 //! assert!((part.volume() - (8000.0 - hole_area * 20.0)).abs() < 1e-6);
 //! ```
 #![forbid(unsafe_code)]
+#![deny(missing_docs)]
 
 mod error;
 mod shape;
