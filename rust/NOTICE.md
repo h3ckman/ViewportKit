@@ -169,3 +169,35 @@ The generators' manifests are built by our own derive rather than schemars, whic
 | rustc-hash v2.1.4 | Apache-2.0 OR MIT |
 | rustversion v1.0.23 | MIT OR Apache-2.0 |
 | static_assertions v1.1.0 | MIT OR Apache-2.0 |
+
+### Text
+
+`viewportkit-text` (fonts, shaping and glyph outlines for the generators) adds rustybuzz, the Rust port of HarfBuzz's shaping (MIT; not HarfBuzz's C library), ttf-parser, which rustybuzz re-exports and the crate draws outlines with, and RustCrypto's `sha2` for a font's SHA-256, with the crates they bring, all permissive (checked against forge D-23; `version_check` only at build time). The crates below are the ones the geometry core and geometry above don't already list. Regenerate with `cargo tree -p viewportkit-text -e normal,build --prefix none --format '{p} {l}'`.
+
+| Crate | Licence |
+|---|---|
+| bitflags v2.13.2 | MIT OR Apache-2.0 |
+| block-buffer v0.10.4 | MIT OR Apache-2.0 |
+| bytemuck v1.25.2 | Zlib OR Apache-2.0 OR MIT |
+| core_maths v0.1.1 | MIT |
+| cpufeatures v0.2.17 | MIT OR Apache-2.0 |
+| crypto-common v0.1.7 | MIT OR Apache-2.0 |
+| digest v0.10.7 | MIT OR Apache-2.0 |
+| generic-array v0.14.7 | MIT |
+| libc v0.2.191 | MIT OR Apache-2.0 |
+| libm v0.2.16 | MIT |
+| log v0.4.35 | MIT OR Apache-2.0 |
+| rustybuzz v0.20.1 | MIT |
+| sha2 v0.10.9 | MIT OR Apache-2.0 |
+| smallvec v1.16.6 | MIT OR Apache-2.0 |
+| ttf-parser v0.25.1 | MIT OR Apache-2.0 |
+| typenum v1.20.1 | MIT OR Apache-2.0 |
+| unicode-bidi-mirroring v0.4.0 | MIT/Apache-2.0 |
+| unicode-ccc v0.4.0 | MIT/Apache-2.0 |
+| unicode-properties v0.1.5 | (MIT OR Apache-2.0) AND Unicode-3.0 |
+| unicode-script v0.5.9 | MIT OR Apache-2.0 |
+| version_check v0.9.5 | MIT/Apache-2.0 |
+
+### Fonts
+
+With its default `bundled-fonts` feature, `viewportkit-text` compiles in 19 font files from `third_party/fonts/`: 17 under the SIL Open Font License 1.1 and Roboto Slab and Yellowtail under Apache-2.0, each with its licence file beside it. [`third_party/fonts/README.md`](../third_party/fonts/README.md) lists their sources, the subsetting, the Reserved Font Names and each file's SHA-256.
