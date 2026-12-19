@@ -15,14 +15,14 @@ on:
     paths: ["rust/**", "spec/formats/**", "scripts/build-ffi.sh", "scripts/build-render.sh", "scripts/render-header.sh",
             "Sources/ViewportKitFormats*/**", "Sources/ViewportKitRender/**", "Sources/ViewportKitWGPU/**",
             "Sources/ViewportKitGeometry/**", "Sources/ViewportKitGeneratorsRust/**", "Tests/ViewportKitFormatsTests/**",
-            "Tests/ViewportKitRenderTests/**", "Tests/ViewportKitGeometryTests/**", "Examples/**", "Package.swift",
+            "Tests/ViewportKitRenderTests/**", "Tests/ViewportKitGeometryTests/**", "third_party/fonts/**", "Examples/**", "Package.swift",
             ".github/workflows/rust.yml"]
   push:
     branches: [main]
     paths: ["rust/**", "spec/formats/**", "scripts/build-ffi.sh", "scripts/build-render.sh", "scripts/render-header.sh",
             "Sources/ViewportKitFormats*/**", "Sources/ViewportKitRender/**", "Sources/ViewportKitWGPU/**",
             "Sources/ViewportKitGeometry/**", "Sources/ViewportKitGeneratorsRust/**", "Tests/ViewportKitFormatsTests/**",
-            "Tests/ViewportKitRenderTests/**", "Tests/ViewportKitGeometryTests/**", "Examples/**", "Package.swift",
+            "Tests/ViewportKitRenderTests/**", "Tests/ViewportKitGeometryTests/**", "third_party/fonts/**", "Examples/**", "Package.swift",
             ".github/workflows/rust.yml"]
   schedule:
     - cron: "41 4 * * 1"
@@ -44,7 +44,7 @@ env:
   RUST_TOOLCHAIN: "1.85.1"   # keep in step with rust/rust-toolchain.toml
   CBINDGEN_VERSION: "0.29.0"
   # The crates that build for the web (no GPU, no platform code); a later crate adds its name.
-  WASM_CRATES: "viewportkit-formats viewportkit-mesh viewportkit-generators viewportkit-geometry viewportkit-text"
+  WASM_CRATES: "viewportkit-formats viewportkit-mesh viewportkit-generators viewportkit-geometry viewportkit-text viewportkit-catalog"
 
 jobs:
   linux:
