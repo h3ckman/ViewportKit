@@ -230,20 +230,78 @@ fn an_unknown_font_is_an_error() {
 #[test]
 fn a_registered_font_can_be_used() {
     let bytes = include_bytes!("../../../../third_party/fonts/pacifico/Pacifico-Regular.ttf");
-    let info = viewportkit_catalog::register_font("test-device-pacifico", bytes.to_vec()).unwrap();
+    let info = viewportkit_catalog::register_font("device-test-pacifico", bytes.to_vec()).unwrap();
     assert!(!info.bundled);
     assert!(
         viewportkit_catalog::fonts()
             .iter()
-            .any(|f| f.id == "test-device-pacifico")
+            .any(|f| f.id == "device-test-pacifico")
     );
     one_piece(
         "text-keychain",
-        json!({"text": "Emma", "font": "test-device-pacifico"}),
+        json!({"text": "Emma", "font": "device-test-pacifico"}),
     );
     // The same id twice, and bytes that aren't a font, are refused.
-    assert!(viewportkit_catalog::register_font("test-device-pacifico", bytes.to_vec()).is_err());
-    assert!(viewportkit_catalog::register_font("junk", vec![0; 64]).is_err());
+    let refused =
+        |id: &str, bytes: Vec<u8>| viewportkit_catalog::register_font(id, bytes).unwrap_err();
+    let taken = refused("device-test-pacifico", bytes.to_vec());
+    assert_eq!(taken.key, "text.bad_font_id");
+    assert_eq!(taken.arguments["reason"], "taken");
+    assert_eq!(taken.settings, ["font"]);
+    assert_eq!(refused("device-junk", vec![0; 64]).key, "text.invalid_font");
+}
+
+#[test]
+fn registered_font_ids_start_with_device_and_stay_short() {
+    let bytes = include_bytes!("../../../../third_party/fonts/fredoka/Fredoka-Bold.ttf");
+    let reason = |id: &str| {
+        viewportkit_catalog::register_font(id, bytes.to_vec())
+            .unwrap_err()
+            .arguments["reason"]
+            .clone()
+    };
+    // A bundled font's id, any id without the prefix, and the prefix alone.
+    for id in ["pacifico", "my-font", "Device-font", "device-", ""] {
+        assert_eq!(reason(id), "not_device", "{id:?}");
+    }
+    let long = format!("device-{}", "a".repeat(194));
+    assert_eq!(reason(&long), "too_long");
+    let longest = format!("device-{}", "a".repeat(193));
+    assert_eq!(longest.chars().count(), 200);
+    assert!(viewportkit_catalog::register_font(&longest, bytes.to_vec()).is_ok());
+}
+
+#[test]
+fn text_is_one_line() {
+    for id in ["text-keychain", "name-plate"] {
+        for text in ["Mia\nLeo", "Mia\n", "\n"] {
+            let findings = check(id, json!({"text": text}));
+            assert_eq!(keys(&findings), ["text.multiple_lines"], "{id} {text:?}");
+            assert!(findings[0].is_error());
+            assert_eq!(findings[0].settings, ["text"]);
+            assert!(matches!(
+                build(id, json!({"text": text})),
+                Err(BuildError::Invalid { .. })
+            ));
+        }
+    }
+}
+
+#[test]
+fn text_that_draws_nothing_is_an_error() {
+    for id in ["text-keychain", "name-plate"] {
+        for text in ["\u{0007}", "\u{00AD}", "\u{200B}", "\u{200B}\u{00AD} "] {
+            let findings = check(id, json!({"text": text}));
+            assert_eq!(keys(&findings), ["text.empty"], "{id} {text:?}");
+            assert_eq!(findings[0].settings, ["text"]);
+            assert!(matches!(
+                build(id, json!({"text": text})),
+                Err(BuildError::Invalid { .. })
+            ));
+        }
+        // Mixed with letters, they build.
+        one_piece(id, json!({"text": "Mi\u{200B}a\u{00AD}"}));
+    }
 }
 
 #[test]
@@ -285,5 +343,34 @@ fn timing_default_builds() {
             "{id}: build (check included) min {:.1} ms, median {:.1} ms, max {:.1} ms; check alone {:.1} ms",
             times[0], times[2], times[4], check_ms
         );
+    }
+}
+
+/// Many separate words on plates that follow them: the bridging's worst case. Run as
+/// `timing_default_builds`.
+#[test]
+#[ignore]
+fn timing_many_words() {
+    use std::time::Instant;
+    let registry = registry();
+    let cx = Context::default();
+    let text = "W W W W W W W W W W W W W W W W W W W W";
+    for (id, values) in [
+        (
+            "name-plate",
+            json!({"text": text, "letter_height": 60, "shape": "follow_letters", "margin": 1}),
+        ),
+        (
+            "text-keychain",
+            json!({"text": &text[..23], "letter_height": 40, "border": 1}),
+        ),
+    ] {
+        let start = Instant::now();
+        let built = registry.build(id, &values, &cx).unwrap();
+        let ms = start.elapsed().as_secs_f64() * 1000.0;
+        let stats = built.parts.stats();
+        assert_eq!(stats.pieces, 1);
+        assert!(stats.watertight);
+        println!("{id}, {values}: {ms:.1} ms, {} triangles", stats.triangles);
     }
 }

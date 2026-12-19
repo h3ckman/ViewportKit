@@ -3,7 +3,8 @@
 
 use std::sync::{OnceLock, RwLock};
 
-use viewportkit_text::{FontInfo, FontTable, TextError};
+use viewportkit_generators::Finding;
+use viewportkit_text::{FontInfo, FontTable};
 
 fn table() -> &'static RwLock<FontTable> {
     static TABLE: OnceLock<RwLock<FontTable>> = OnceLock::new();
@@ -22,10 +23,39 @@ pub fn fonts() -> Vec<FontInfo> {
     with_fonts(FontTable::list)
 }
 
-/// Adds a font file (TrueType or OpenType) under `id`, such as one of the device's own fonts, so
-/// a text generator's `font` setting can name it. The id must be new and not empty, and the font
-/// must have outlines and a character map.
-pub fn register_font(id: &str, bytes: Vec<u8>) -> Result<FontInfo, TextError> {
+/// What every registered font's id starts with, so a bundled font added later never takes the id
+/// of a device font an old saved model names.
+pub const DEVICE_FONT_PREFIX: &str = "device-";
+
+/// The longest id a registered font may have, in characters.
+pub const MAX_FONT_ID_LENGTH: usize = 200;
+
+/// Adds a font file (TrueType or OpenType), such as one of the device's own fonts, so a text
+/// generator's `font` setting can name it. The id starts with [`DEVICE_FONT_PREFIX`] and
+/// something after it, has at most [`MAX_FONT_ID_LENGTH`] characters, and is new; the font must
+/// have outlines and a character map.
+///
+/// Refused with an error finding about `font`: `text.bad_font_id` (`font`, and `reason`:
+/// `not_device` without the prefix, `too_long`, or `taken` for an id already in the table) or
+/// `text.invalid_font` (`reason`).
+pub fn register_font(id: &str, bytes: Vec<u8>) -> Result<FontInfo, Finding> {
+    let bad = |reason: &str| {
+        Err(Finding::error("text.bad_font_id")
+            .with("font", id)
+            .with("reason", reason)
+            .about("font"))
+    };
+    if id.len() <= DEVICE_FONT_PREFIX.len() || !id.starts_with(DEVICE_FONT_PREFIX) {
+        return bad("not_device");
+    }
+    if id.chars().count() > MAX_FONT_ID_LENGTH {
+        return bad("too_long");
+    }
     let mut guard = table().write().unwrap_or_else(|e| e.into_inner());
-    guard.register(id, bytes)
+    if guard.get(id).is_some() {
+        return bad("taken");
+    }
+    guard
+        .register(id, bytes)
+        .map_err(|e| e.finding().about("font"))
 }

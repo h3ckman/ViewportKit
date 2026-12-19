@@ -3,7 +3,7 @@
 //! letters as one piece.
 
 use viewportkit_generators::Finding;
-use viewportkit_geometry::{Join, Shape};
+use viewportkit_geometry::{Join, Rect, Shape};
 use viewportkit_text::{LayoutOptions, TextError, TextOutline, thin_strokes};
 
 use crate::font_table::with_fonts;
@@ -31,10 +31,13 @@ pub(crate) fn lay_out(text: &str, font: &str, letter_height: f64) -> Result<Laid
     Ok(Laid { outline, shape })
 }
 
-/// The text's own findings: an unknown font, missing glyphs or nothing to draw (errors), and
-/// strokes too thin to print (a warning, `text.thin_strokes`, with `min_stroke`, the glyph
-/// `clusters` and their `characters`).
+/// The text's own findings: more than one line, an unknown font, missing glyphs or nothing to
+/// draw (errors), and strokes too thin to print (a warning, `text.thin_strokes`, with
+/// `min_stroke`, the glyph `clusters` and their `characters`).
 pub(crate) fn text_findings(text: &str, font: &str, letter_height: f64) -> Vec<Finding> {
+    if text.contains('\n') {
+        return vec![Finding::error("text.multiple_lines").about("text")];
+    }
     if with_fonts(|table| table.get(font)).is_none() {
         return vec![
             TextError::UnknownFont {
@@ -55,6 +58,10 @@ pub(crate) fn text_findings(text: &str, font: &str, letter_height: f64) -> Vec<F
             return vec![finding];
         }
     };
+    // Text of controls, joiners or zero-width characters lays out with nothing to draw.
+    if laid.shape.is_empty() {
+        return vec![TextError::EmptyText.finding().about("text")];
+    }
     let stroke = min_stroke(letter_height);
     let Ok(thin) = thin_strokes(&laid.shape, &laid.outline, stroke) else {
         return Vec::new();
@@ -103,10 +110,14 @@ fn signed_area(contour: &[[f64; 2]]) -> f64 {
 }
 
 /// A plate that follows the letters: `text` grown by `grow` millimetres with round corners, its
-/// holes filled, and every piece joined to the largest by a bridge `bridge` millimetres wide
-/// between their nearest points, so the plate is one piece (an i's dot or a second word joins).
+/// holes filled, simplified to [`PLATE_TOLERANCE_MM`], and every piece joined by bridges `bridge`
+/// millimetres wide between nearest points (the shortest bridges that connect them all, starting
+/// from the largest piece), so the plate is one piece: an i's dot or a second word joins.
 pub fn plate_outline(text: &Shape, grow: f64, bridge: f64) -> Shape {
-    let grown = fill_holes(&text.offset(grow, Join::Round));
+    let grown = simplify(
+        &fill_holes(&text.offset(grow, Join::Round)),
+        PLATE_TOLERANCE_MM,
+    );
     simplify(&connect(grown, bridge), PLATE_TOLERANCE_MM)
 }
 
@@ -196,7 +207,9 @@ fn segment_distance(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
     distance(p, [a[0] + t * ab[0], a[1] + t * ab[1]])
 }
 
-/// Joins every piece of `shape` to the largest, nearest first, with bridges `width` wide.
+/// Joins every piece of `shape` into one with bridges `width` wide: Prim's tree over the pieces,
+/// from the largest, each step adding the piece nearest (point to point) to those joined so far.
+/// A pair is only measured when their boxes are nearer than the best bridge found for the piece.
 fn connect(shape: Shape, width: f64) -> Shape {
     if shape.error().is_some() {
         return shape;
@@ -206,29 +219,61 @@ fn connect(shape: Shape, width: f64) -> Shape {
         return shape;
     }
     pieces.sort_by(|a, b| b.area().total_cmp(&a.area()));
-    let mut main = pieces.remove(0);
+    let n = pieces.len();
+    let pts: Vec<Vec<[f64; 2]>> = pieces.iter().map(points).collect();
+    let boxes: Vec<Option<Rect>> = pieces.iter().map(Shape::bounds).collect();
+    let mut joined = vec![false; n];
+    // For each piece not joined yet: its nearest bridge to a joined piece.
+    let mut best: Vec<Option<Bridge>> = vec![None; n];
+    let mut last = 0;
+    joined[0] = true;
+    let mut parts = vec![pieces[0].clone()];
     let radius = width / 2.0;
-    while !pieces.is_empty() {
-        let main_points = points(&main);
-        let mut best: Option<(f64, usize, [f64; 2], [f64; 2])> = None;
-        for (i, piece) in pieces.iter().enumerate() {
-            if let Some((d, a, b)) = closest(&points(piece), &main_points) {
-                if best.is_none_or(|(bd, ..)| d < bd) {
-                    best = Some((d, i, a, b));
+    for _ in 1..n {
+        for k in 0..n {
+            if joined[k] {
+                continue;
+            }
+            let bound = best[k].map_or(f64::INFINITY, |b| b.0);
+            if box_gap(&boxes[last], &boxes[k]) >= bound {
+                continue;
+            }
+            if let Some(found) = closest(&pts[k], &pts[last]) {
+                if found.0 < bound {
+                    best[k] = Some(found);
                 }
             }
         }
-        let Some((_, i, a, b)) = best else {
+        let next = (0..n)
+            .filter(|&k| !joined[k])
+            .filter_map(|k| best[k].map(|b| (b.0, k)))
+            .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        let Some((_, k)) = next else {
             break;
         };
-        let piece = pieces.remove(i);
-        let bridge = Shape::hull_all(&[
+        let (_, a, b) = best[k].expect("a bridge was found");
+        joined[k] = true;
+        last = k;
+        parts.push(pieces[k].clone());
+        parts.push(Shape::hull_all(&[
             Shape::circle(radius).translate(a),
             Shape::circle(radius).translate(b),
-        ]);
-        main = main.union(&piece).union(&bridge);
+        ]));
     }
-    fill_holes(&main)
+    fill_holes(&Shape::union_all(&parts))
+}
+
+/// A bridge: its length and its two ends.
+type Bridge = (f64, [f64; 2], [f64; 2]);
+
+/// The gap between two boxes (0 when they overlap); 0 when either is missing.
+fn box_gap(a: &Option<Rect>, b: &Option<Rect>) -> f64 {
+    let (Some(a), Some(b)) = (a, b) else {
+        return 0.0;
+    };
+    let dx = (a.min[0] - b.max[0]).max(b.min[0] - a.max[0]).max(0.0);
+    let dy = (a.min[1] - b.max[1]).max(b.min[1] - a.max[1]).max(0.0);
+    (dx * dx + dy * dy).sqrt()
 }
 
 fn points(shape: &Shape) -> Vec<[f64; 2]> {
@@ -236,8 +281,8 @@ fn points(shape: &Shape) -> Vec<[f64; 2]> {
 }
 
 /// The nearest pair of points, one from each set, and their distance.
-fn closest(a: &[[f64; 2]], b: &[[f64; 2]]) -> Option<(f64, [f64; 2], [f64; 2])> {
-    let mut best: Option<(f64, [f64; 2], [f64; 2])> = None;
+fn closest(a: &[[f64; 2]], b: &[[f64; 2]]) -> Option<Bridge> {
+    let mut best: Option<Bridge> = None;
     for p in a {
         for q in b {
             let d = (p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2);
