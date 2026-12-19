@@ -438,6 +438,9 @@ impl Solid {
     }
 
     pub fn translate(&self, offset: [f64; 3]) -> Solid {
+        if self.error.is_some() {
+            return self.clone();
+        }
         if !all_finite(&offset) {
             return invalid("translate.offset");
         }
@@ -446,6 +449,9 @@ impl Solid {
 
     /// Turns by `degrees` about X, then Y, then Z, through the origin; right-handed.
     pub fn rotate(&self, degrees: [f64; 3]) -> Solid {
+        if self.error.is_some() {
+            return self.clone();
+        }
         if !all_finite(&degrees) {
             return invalid("rotate.degrees");
         }
@@ -457,6 +463,9 @@ impl Solid {
     /// Scales about the origin. A negative factor mirrors; a zero factor flattens the solid to
     /// nothing (an empty solid).
     pub fn scale(&self, factors: [f64; 3]) -> Solid {
+        if self.error.is_some() {
+            return self.clone();
+        }
         if !all_finite(&factors) {
             return invalid("scale.factors");
         }
@@ -468,6 +477,9 @@ impl Solid {
 
     /// Mirrors across the plane through the origin whose normal is `normal`.
     pub fn mirror(&self, normal: [f64; 3]) -> Solid {
+        if self.error.is_some() {
+            return self.clone();
+        }
         if !crate::usable_normal(&normal) {
             return invalid("mirror.normal");
         }
@@ -478,11 +490,14 @@ impl Solid {
     /// unit length: `(above, below)`, `above` on the side `normal` points to. The two together
     /// make the whole.
     pub fn split_by_plane(&self, normal: [f64; 3], offset: f64) -> (Solid, Solid) {
+        if self.error.is_some() {
+            return (self.clone(), self.clone());
+        }
         if !crate::usable_normal(&normal) || !offset.is_finite() {
             let failed = invalid("plane");
             return (failed.clone(), failed);
         }
-        if self.error.is_some() || self.is_empty() {
+        if self.is_empty() {
             return (self.clone(), self.clone());
         }
         let (above, below) = self.kernel.split_by_plane(vec3(normal), offset);
@@ -491,6 +506,9 @@ impl Solid {
 
     /// What's on the side of the plane `normal` points to (as [`Solid::split_by_plane`]).
     pub fn trim_by_plane(&self, normal: [f64; 3], offset: f64) -> Solid {
+        if self.error.is_some() {
+            return self.clone();
+        }
         if !crate::usable_normal(&normal) || !offset.is_finite() {
             return invalid("plane");
         }

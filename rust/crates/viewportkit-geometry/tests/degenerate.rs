@@ -2,7 +2,9 @@
 //! Bad and degenerate inputs never panic: they make an empty solid or a failed one.
 
 use viewportkit_generators::BuildError;
-use viewportkit_geometry::{Extrude, GeometryError, Join, Mesh, Shape, Solid};
+use viewportkit_geometry::{
+    Extrude, GeometryError, Join, MAX_DIVISIONS, MAX_SEGMENTS, Mesh, Shape, Solid,
+};
 
 const NAN: f64 = f64::NAN;
 const INF: f64 = f64::INFINITY;
@@ -247,4 +249,89 @@ fn huge_numbers_do_not_panic() {
             ..Extrude::default()
         },
     ));
+}
+
+fn invalid_what(solid: &Solid) -> &'static str {
+    match solid.error() {
+        Some(GeometryError::InvalidInput { what }) => what,
+        other => panic!("expected an invalid input, got {other:?}"),
+    }
+}
+
+/// A regular polygon of `n` points about (`cx`, 0).
+fn ring(n: usize, cx: f64) -> Vec<[f64; 2]> {
+    (0..n)
+        .map(|k| {
+            let a = k as f64 * std::f64::consts::TAU / n as f64;
+            [cx + 10.0 * a.cos(), 10.0 * a.sin()]
+        })
+        .collect()
+}
+
+#[test]
+fn counts_past_the_limits_fail_before_the_kernel() {
+    let square = Shape::rectangle([1.0, 1.0]);
+    for divisions in [MAX_DIVISIONS + 1, i32::MAX as u32, u32::MAX] {
+        let solid = square.extrude_with(
+            1.0,
+            Extrude {
+                divisions,
+                ..Extrude::default()
+            },
+        );
+        assert_eq!(invalid_what(&solid), "extrude.options");
+    }
+    let most = square.extrude_with(
+        1.0,
+        Extrude {
+            divisions: MAX_DIVISIONS,
+            ..Extrude::default()
+        },
+    );
+    assert!((most.volume() - 1.0).abs() < 1e-9);
+
+    for segments in [MAX_SEGMENTS + 1, u32::MAX] {
+        failed(Solid::sphere_segments(1.0, segments));
+        failed(Solid::cylinder_segments(1.0, 1.0, 1.0, segments));
+        failed(Shape::circle_segments(1.0, segments).extrude(1.0));
+        failed(square.revolve_with(360.0, segments));
+    }
+    assert!(!Solid::sphere_segments(1.0, MAX_SEGMENTS).is_empty());
+
+    // A detailed outline swept into too many vertices.
+    let outline = Shape::polygon(&ring(5000, 0.0));
+    let tall = outline.extrude_with(
+        1.0,
+        Extrude {
+            divisions: MAX_DIVISIONS,
+            ..Extrude::default()
+        },
+    );
+    assert_eq!(invalid_what(&tall), "extrude.too_large");
+    let turned = Shape::polygon(&ring(5000, 20.0)).revolve_with(360.0, MAX_SEGMENTS);
+    assert_eq!(invalid_what(&turned), "revolve.too_large");
+}
+
+#[test]
+fn the_first_error_wins() {
+    let bad = Solid::cube([NAN; 3]);
+    assert_eq!(invalid_what(&bad.translate([NAN; 3])), "cube.size");
+    assert_eq!(invalid_what(&bad.rotate([NAN; 3])), "cube.size");
+    assert_eq!(invalid_what(&bad.scale([NAN; 3])), "cube.size");
+    assert_eq!(invalid_what(&bad.mirror([0.0; 3])), "cube.size");
+    assert_eq!(invalid_what(&bad.trim_by_plane([0.0; 3], NAN)), "cube.size");
+    let (a, b) = bad.split_by_plane([0.0; 3], NAN);
+    assert_eq!(invalid_what(&a), "cube.size");
+    assert_eq!(invalid_what(&b), "cube.size");
+
+    let shape = Shape::circle(NAN);
+    for later in [
+        shape.translate([NAN; 2]),
+        shape.rotate(NAN),
+        shape.scale([NAN; 2]),
+        shape.mirror([0.0; 2]),
+        shape.offset(NAN, Join::Round),
+    ] {
+        assert_eq!(invalid_what(&later.extrude(NAN)), "circle.radius");
+    }
 }

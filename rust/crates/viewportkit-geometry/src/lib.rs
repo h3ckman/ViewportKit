@@ -45,8 +45,16 @@ pub use viewportkit_mesh::{Bounds, Mesh};
 /// vertex on +X. The conformance vectors are computed against it.
 pub const DEFAULT_SEGMENTS: u32 = 96;
 
-/// The most sides a round thing may have; more is an invalid input.
-pub const MAX_SEGMENTS: u32 = 4096;
+/// The most sides a round thing may have; more is an invalid input. A sphere of this many has
+/// about half a million triangles.
+pub const MAX_SEGMENTS: u32 = 1024;
+
+/// The most extra slices an extrusion may have ([`Extrude::divisions`]); more is an invalid input.
+pub const MAX_DIVISIONS: u32 = 1024;
+
+/// The most vertices an extrusion or revolve may make: the shape's vertices times its slices or
+/// steps. More is an invalid input, so a build can't run out of memory in the kernel.
+pub const MAX_SWEPT_VERTICES: usize = 4_000_000;
 
 /// Whether a plane or mirror normal is finite and long enough to make unit length.
 fn usable_normal(normal: &[f64]) -> bool {
