@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import Foundation
+import os
 import ViewportKitFormats
 import ViewportKitGeneratorsRust
 
@@ -15,8 +16,12 @@ import ViewportKitGeneratorsRust
 /// ```
 ///
 /// Builds run on Dispatch threads of their own, off the main actor and off Swift
-/// concurrency's shared threads, and stop early when their task is cancelled, so an editor can
-/// cancel a stale build when a value changes.
+/// concurrency's shared threads, at most one per active processor at a time (later ones wait
+/// their turn), and stop early when their task is cancelled, so an editor can cancel a stale
+/// build when a value changes.
+///
+/// The text generators' `font` setting names a font in ``fonts``: the bundled ones, and any the
+/// app adds with ``registerFont(id:data:)``.
 public enum Generators {
     /// The core's version, which a manifest's ``GeneratorManifest/core`` is compared with.
     public static let coreVersion: String = ViewportKitGeneratorsRust.coreVersion()
@@ -27,6 +32,40 @@ public enum Generators {
     /// The manifest of the generator with this id, when the core ships it.
     public static func manifest(_ id: String) -> GeneratorManifest? {
         all.first { $0.id == id }
+    }
+
+    /// Every font the text generators can draw, in picker order: the bundled fonts first, then
+    /// those registered with ``registerFont(id:data:)`` in the order they came. Read it again after
+    /// registering a font.
+    public static var fonts: [GeneratorFont] {
+        GeneratorFont.fonts(fromJSON: ViewportKitGeneratorsRust.fonts())
+    }
+
+    /// Adds a font file, such as one of the device's own fonts, so a text generator's `font`
+    /// setting can name it by `id` for the rest of the process. The app reads the file; the core
+    /// checks and shapes it.
+    ///
+    /// - Parameters:
+    ///   - id: The id to name it by: not empty, and not one ``fonts`` already has.
+    ///   - data: The font file's bytes: TrueType or OpenType (the first font of a collection),
+    ///     with outlines and a character map.
+    /// - Returns: The font as ``fonts`` now lists it, with the file's SHA-256.
+    /// - Throws: ``GeneratorError/invalid(_:)`` with one finding: `text.bad_font_id` (`font`) for
+    ///   an empty or taken id, or `text.invalid_font` (`reason`) for bytes that aren't a usable
+    ///   font; ``GeneratorError/panicked(_:)`` for a bug in the core.
+    @discardableResult
+    public static func registerFont(id: String, data: Data) throws -> GeneratorFont {
+        let json: String
+        do {
+            json = try ViewportKitGeneratorsRust.registerFont(id: id, bytes: data)
+        } catch let error as GeneratorsError {
+            throw translate(error)
+        }
+        do {
+            return try JSONDecoder().decode(GeneratorFont.self, from: Data(json.utf8))
+        } catch {
+            throw GeneratorError.panicked("unreadable font entry: \(error)")
+        }
     }
 
     /// The problems with these values: their own errors (unknown, missing, mistyped or out of
@@ -53,10 +92,12 @@ public enum Generators {
 
     /// Checks the values and builds the parts on a thread of its own: a Dispatch thread, never
     /// the main actor and never one of the threads Swift concurrency shares, so builds that take
-    /// seconds can run side by side without starving other tasks.
+    /// seconds can run side by side without starving other tasks. At most one build per active
+    /// processor runs at once; the rest wait their turn.
     ///
     /// Cancelling the calling task stops the build at its next step and throws
-    /// `CancellationError`; a task cancelled before the call throws it without building.
+    /// `CancellationError`; a task cancelled before the call, or while its build waits its turn,
+    /// throws it without building.
     ///
     /// - Parameters:
     ///   - id: The generator's id.
@@ -70,23 +111,78 @@ public enum Generators {
         let valuesJSON = GeneratorValue.object(values).jsonString
         let contextJSON = context.json.jsonString
         let handle = CancelHandle()
+        let pending = PendingBuild()
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
-                buildQueue.async {
-                    continuation.resume(with: Result {
+                pending.wait(continuation)
+                buildQueue.addOperation {
+                    // Cancelled while it waited its turn: already answered, nothing to build.
+                    guard !handle.isCancelled() else {
+                        pending.finish(.failure(CancellationError()))
+                        return
+                    }
+                    pending.finish(Result {
                         try run(id, valuesJSON: valuesJSON, contextJSON: contextJSON, cancel: handle)
                     })
                 }
             }
         } onCancel: {
             handle.cancel()
+            pending.finish(.failure(CancellationError()))
         }
     }
 
-    /// Where builds run: a concurrent queue of Dispatch's own threads, so a long build never
-    /// holds one of the threads Swift concurrency shares between tasks.
-    private static let buildQueue = DispatchQueue(label: "ViewportKitGeometry.build", qos: .userInitiated,
-                                                  attributes: .concurrent)
+    /// Where builds run: Dispatch's own threads, so a long build never holds one of the threads
+    /// Swift concurrency shares between tasks, and at most one build per active processor, so
+    /// many builds at once neither start a thread each nor slow each other down.
+    private static let buildQueue: OperationQueue = {
+        let queue = OperationQueue()
+        queue.name = "ViewportKitGeometry.build"
+        queue.qualityOfService = .userInitiated
+        queue.maxConcurrentOperationCount = max(1, ProcessInfo.processInfo.activeProcessorCount)
+        return queue
+    }()
+
+    /// One build's answer, given once: by the build when it ends, or at once when its task is
+    /// cancelled, so a cancelled build that's still waiting its turn doesn't wait to throw.
+    private final class PendingBuild: Sendable {
+        private enum State {
+            case starting
+            case waiting(CheckedContinuation<GeneratorResult, any Error>)
+            case answered(Result<GeneratorResult, any Error>)
+            case done
+        }
+
+        private let state = OSAllocatedUnfairLock<State>(uncheckedState: .starting)
+
+        func wait(_ continuation: CheckedContinuation<GeneratorResult, any Error>) {
+            let early: Result<GeneratorResult, any Error>? = state.withLockUnchecked { state in
+                if case .answered(let result) = state {
+                    state = .done
+                    return result
+                }
+                state = .waiting(continuation)
+                return nil
+            }
+            if let early { continuation.resume(with: early) }
+        }
+
+        func finish(_ result: Result<GeneratorResult, any Error>) {
+            let continuation: CheckedContinuation<GeneratorResult, any Error>? = state.withLockUnchecked { state in
+                switch state {
+                case .starting:
+                    state = .answered(result)
+                    return nil
+                case .waiting(let continuation):
+                    state = .done
+                    return continuation
+                case .answered, .done:
+                    return nil
+                }
+            }
+            continuation?.resume(with: result)
+        }
+    }
 
     private static func run(_ id: String, valuesJSON: String, contextJSON: String,
                             cancel: CancelHandle) throws -> GeneratorResult {

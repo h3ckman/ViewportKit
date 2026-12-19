@@ -111,8 +111,8 @@ import ViewportKitFormats
 
 @Suite struct GeneratorsCatalog {
     @Test func listsTheShippedGenerators() {
-        // No generator ships before G2; the self-test is never listed.
-        #expect(Generators.all.isEmpty)
+        // The catalog's generators in shelf order; the self-test is never listed.
+        #expect(Generators.all.map(\.id) == ["text-keychain", "name-plate"])
         #expect(Generators.manifest("core-selftest") == nil)
         #expect(Generators.coreVersion == "1.0")
     }
@@ -134,6 +134,28 @@ import ViewportKitFormats
         #expect(Generators.manifests(fromJSON: "not json").isEmpty)
     }
 
+    @Test func buildsANameKeychainWithItsDefaults() async throws {
+        #expect(Generators.check("text-keychain").isEmpty)
+        let result = try await Generators.build("text-keychain")
+        #expect(result.parts.count == 1)
+        let part = try #require(result.parts.first)
+        #expect(part.stats.isWatertight)
+        #expect(part.stats.pieceCount == 1)
+        #expect(part.stats.volume > 0)
+    }
+
+    @Test func buildsANamePlateThatFollowsTheLetters() async throws {
+        let values: GeneratorValues = ["text": "Mia", "shape": "follow_letters"]
+        #expect(Generators.check("name-plate", values: values).filter(\.isError).isEmpty)
+        let result = try await Generators.build("name-plate", values: values)
+        #expect(!result.parts.isEmpty)
+        for part in result.parts {
+            #expect(part.stats.isWatertight, "\(part.id)")
+            #expect(part.stats.volume > 0, "\(part.id)")
+        }
+        #expect(result.values["text"] == "Mia" && result.values["shape"] == "follow_letters")
+    }
+
     @Test func checksAnUnknownGenerator() {
         let findings = Generators.check("no-such-generator")
         #expect(findings == [GeneratorFinding(severity: .error, key: "generator.unknown",
@@ -149,6 +171,85 @@ import ViewportKitFormats
         #expect(low.first?.settings == ["size"])
         #expect(Generators.check("core-selftest", values: ["colour": "red"]).map(\.key) == ["values.unknown_setting"])
         #expect(Generators.check("core-selftest", values: ["size": .number(.nan)]).map(\.key) == ["values.not_json"])
+    }
+}
+
+/// The fonts the text generators draw: the bundled ones, and the device's own once registered.
+@Suite struct GeneratorFonts {
+    /// Pacifico's file in the repo, which the core also compiles in.
+    static let pacifico = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().appending(path: "third_party/fonts/pacifico/Pacifico-Regular.ttf")
+
+    @Test func listsTheBundledFonts() throws {
+        let bundled = Generators.fonts.filter(\.isBundled)
+        #expect(bundled.count == 19)
+        #expect(Set(bundled.map(\.id)).count == 19)
+        let fredoka = try #require(bundled.first { $0.id == "fredoka-bold" })
+        #expect(fredoka.group == .rounded && fredoka.name == "Fredoka Bold" && fredoka.license == "OFL-1.1")
+        #expect(!fredoka.joinsLetters && !fredoka.needsBigSizes)
+        let pacifico = try #require(bundled.first { $0.id == "pacifico" })
+        #expect(pacifico.joinsLetters && pacifico.group == .script)
+        #expect(bundled.first { $0.id == "great-vibes" }?.needsBigSizes == true)
+        for font in bundled {
+            #expect(font.group != nil && font.license != nil, "\(font.id)")
+            #expect(font.sha256.count == 64 && font.sha256.allSatisfy(\.isHexDigit), "\(font.id)")
+        }
+    }
+
+    @Test func registersTheDevicesOwnFont() async throws {
+        let data = try Data(contentsOf: Self.pacifico)
+        let id = "device-pacifico-\(UUID().uuidString)"
+        let font = try Generators.registerFont(id: id, data: data)
+        #expect(font.id == id && !font.isBundled && font.group == nil && font.license == nil)
+        #expect(!font.name.isEmpty)
+        let bundled = try #require(Generators.fonts.first { $0.id == "pacifico" })
+        #expect(font.sha256 == bundled.sha256)
+        #expect(Generators.fonts.last == font)
+
+        // A keychain in the new font builds.
+        let values: GeneratorValues = ["text": "Mia", "font": .string(id)]
+        #expect(Generators.check("text-keychain", values: values).filter(\.isError).isEmpty)
+        let result = try await Generators.build("text-keychain", values: values)
+        let part = try #require(result.parts.first)
+        #expect(part.stats.isWatertight)
+
+        // The same id twice is refused.
+        #expect(throws: GeneratorError.self) { try Generators.registerFont(id: id, data: data) }
+    }
+
+    @Test func refusesBytesThatArentAFont() {
+        do {
+            try Generators.registerFont(id: "garbage-\(UUID().uuidString)", data: Data([1, 2, 3, 4, 5]))
+            Issue.record("garbage registered")
+        } catch GeneratorError.invalid(let findings) {
+            #expect(findings.map(\.key) == ["text.invalid_font"])
+        } catch {
+            Issue.record("unexpected \(error)")
+        }
+        do {
+            try Generators.registerFont(id: "", data: Data([1, 2, 3]))
+            Issue.record("an empty id registered")
+        } catch GeneratorError.invalid(let findings) {
+            #expect(findings.map(\.key) == ["text.bad_font_id"])
+        } catch {
+            Issue.record("unexpected \(error)")
+        }
+    }
+
+    @Test func readsFontsFromJSON() {
+        let json = """
+        [{"id": "a", "name": "A", "group": "mono", "joins_letters": false, "needs_big_sizes": true,
+          "bundled": true, "license": "OFL-1.1", "sha256": "00"},
+         {"id": "b", "name": "B", "group": "someday", "joins_letters": false, "needs_big_sizes": false,
+          "bundled": true, "license": null, "sha256": "11"},
+         {"id": "c", "name": "C", "group": null, "joins_letters": true, "needs_big_sizes": false,
+          "bundled": false, "license": null, "sha256": "22"}]
+        """
+        let fonts = GeneratorFont.fonts(fromJSON: json)
+        #expect(fonts.map(\.id) == ["a", "c"])
+        #expect(fonts.first == GeneratorFont(id: "a", name: "A", group: .mono, joinsLetters: false,
+                                             needsBigSizes: true, isBundled: true, license: "OFL-1.1", sha256: "00"))
+        #expect(GeneratorFont.fonts(fromJSON: "nope").isEmpty)
     }
 }
 
@@ -231,6 +332,22 @@ import ViewportKitFormats
         #expect(ContinuousClock.now - cancelled < .seconds(2))
         for task in others {
             #expect(try await task.value.parts.first?.stats.isWatertight == true)
+        }
+    }
+
+    @Test func aBuildWaitingItsTurnThrowsAtOnceWhenCancelled() async throws {
+        let count = ProcessInfo.processInfo.activeProcessorCount
+        let busy = (0..<count).map { _ in Task { try await Generators.build("core-selftest", values: Self.slow) } }
+        try await Task.sleep(for: .milliseconds(100))
+        let waiting = Task { try await Generators.build("core-selftest", values: Self.slow) }
+        try await Task.sleep(for: .milliseconds(50))
+        let cancelled = ContinuousClock.now
+        waiting.cancel()
+        await #expect(throws: CancellationError.self) { try await waiting.value }
+        #expect(ContinuousClock.now - cancelled < .seconds(1))
+        for task in busy { task.cancel() }
+        for task in busy {
+            await #expect(throws: CancellationError.self) { try await task.value }
         }
     }
 

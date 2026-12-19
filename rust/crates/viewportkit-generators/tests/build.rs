@@ -6,7 +6,7 @@ mod common;
 use common::TestBox;
 use serde_json::json;
 use viewportkit_generators::{
-    Bed, Build, BuildError, CancelFlag, Context, Generator, Printer, Registry, Severity,
+    Bed, Build, BuildError, CancelFlag, Context, Generator, Printer, Severity,
 };
 
 #[test]
@@ -16,11 +16,6 @@ fn registry_lists_manifests() {
     assert_eq!(registry.all(), vec![TestBox::manifest()]);
     assert_eq!(registry.manifest("test-box"), Some(TestBox::manifest()));
     assert_eq!(registry.manifest("nope"), None);
-}
-
-#[test]
-fn shipped_registry_is_empty_for_now() {
-    assert!(Registry::shipped().all().is_empty());
 }
 
 #[test]
