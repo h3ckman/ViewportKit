@@ -16,6 +16,7 @@ members = [
     "crates/viewportkit-geometry",
     "crates/viewportkit-text",
     "crates/viewportkit-catalog",
+    "crates/viewportkit-scad-oracle",
 ]
 
 [workspace.package]
