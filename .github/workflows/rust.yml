@@ -5,7 +5,8 @@
 # - WASM: the portable crates build for wasm32-unknown-unknown (build only).
 # - macOS: the G-code layer on Metal and its preview benchmark; ViewportKitFFI.xcframework for
 #   iOS, the iOS Simulator and macOS; the committed Swift bindings match; the Swift tests with
-#   the library linked; the package and the sample built for the iOS Simulator.
+#   the library linked (the generators' G1 exit check among them, on macOS and on an iOS
+#   Simulator); the package and the sample built for the iOS Simulator.
 # - Fuzzing: the G-code layer's bounds for two minutes on every run; every reader weekly and on demand.
 name: Rust
 
@@ -13,13 +14,15 @@ on:
   pull_request:
     paths: ["rust/**", "spec/formats/**", "scripts/build-ffi.sh", "scripts/build-render.sh", "scripts/render-header.sh",
             "Sources/ViewportKitFormats*/**", "Sources/ViewportKitRender/**", "Sources/ViewportKitWGPU/**",
-            "Tests/ViewportKitFormatsTests/**", "Tests/ViewportKitRenderTests/**", "Examples/**", "Package.swift",
+            "Sources/ViewportKitGeometry/**", "Sources/ViewportKitGeneratorsRust/**", "Tests/ViewportKitFormatsTests/**",
+            "Tests/ViewportKitRenderTests/**", "Tests/ViewportKitGeometryTests/**", "Examples/**", "Package.swift",
             ".github/workflows/rust.yml"]
   push:
     branches: [main]
     paths: ["rust/**", "spec/formats/**", "scripts/build-ffi.sh", "scripts/build-render.sh", "scripts/render-header.sh",
             "Sources/ViewportKitFormats*/**", "Sources/ViewportKitRender/**", "Sources/ViewportKitWGPU/**",
-            "Tests/ViewportKitFormatsTests/**", "Tests/ViewportKitRenderTests/**", "Examples/**", "Package.swift",
+            "Sources/ViewportKitGeometry/**", "Sources/ViewportKitGeneratorsRust/**", "Tests/ViewportKitFormatsTests/**",
+            "Tests/ViewportKitRenderTests/**", "Tests/ViewportKitGeometryTests/**", "Examples/**", "Package.swift",
             ".github/workflows/rust.yml"]
   schedule:
     - cron: "41 4 * * 1"
@@ -124,13 +127,19 @@ jobs:
           path: ${{ runner.temp }}/benchmarks
           if-no-files-found: error
       - run: scripts/build-ffi.sh
-      - name: The committed Swift bindings match the crate
-        run: git diff --exit-code Sources/ViewportKitFormatsRust
+      - name: The committed Swift bindings match the crates
+        run: git diff --exit-code Sources/ViewportKitFormatsRust Sources/ViewportKitGeneratorsRust
       - name: Swift tests with the Rust library
         run: swift test
       - name: Build the package for the iOS Simulator with the Rust library
         run: |
           xcodebuild build -scheme ViewportKit-Package -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" CODE_SIGNING_ALLOWED=NO
+      - name: The generators' Swift tests on an iOS Simulator (the G1 exit check)
+        run: |
+          device="$(xcrun simctl list devices available -j \
+            | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')"
+          xcodebuild test -scheme ViewportKit-Package -destination "id=$device" -only-testing:ViewportKitGeometryTests \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" CODE_SIGNING_ALLOWED=NO
       - name: Build the sample with the Rust library
         run: |
