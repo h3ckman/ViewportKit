@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
-//! The committed manifests match the code. `UPDATE_MANIFESTS=1 cargo test` rewrites them.
+//! The test generator's committed manifest matches its code (the shipped generators' are
+//! `viewportkit-catalog`'s). `UPDATE_MANIFESTS=1 cargo test` rewrites it.
 
 mod common;
 
 use std::path::Path;
 
 use serde_json::Value;
-use viewportkit_generators::{Registry, to_canonical_json};
+use viewportkit_generators::to_canonical_json;
 
 fn check_dir(manifests: Vec<Value>, dir: &Path) {
     let update = std::env::var("UPDATE_MANIFESTS").is_ok_and(|v| v == "1");
@@ -49,14 +50,6 @@ fn check_dir(manifests: Vec<Value>, dir: &Path) {
         "{}\nRun `UPDATE_MANIFESTS=1 cargo test -p viewportkit-generators` and commit the result.",
         problems.join("\n")
     );
-}
-
-#[test]
-fn shipped_manifests_are_committed() {
-    let registry = Registry::shipped();
-    assert_eq!(registry.lint(), Vec::<String>::new());
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("manifests");
-    check_dir(registry.all(), &dir);
 }
 
 #[test]

@@ -8,6 +8,9 @@
 //! A [`Registry`] holds the generators and is what other languages call: values and context
 //! cross as JSON, so adding a generator never changes the FFI.
 //!
+//! This crate is the contract only: the generators the core ships, their committed manifests and
+//! the check that the two match live in `viewportkit-catalog`, whose `registry()` holds them.
+//!
 //! ```
 //! use viewportkit_generators::{Build, BuildError, Context, Generator, Parts, Registry};
 //! use viewportkit_mesh::Mesh;
