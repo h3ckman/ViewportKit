@@ -13,6 +13,7 @@ members = [
     "crates/viewportkit-generators",
     "crates/viewportkit-generators-derive",
     "crates/viewportkit-geometry",
+    "crates/viewportkit-text",
 ]
 
 [workspace.package]
@@ -28,6 +29,7 @@ viewportkit-formats = { path = "crates/viewportkit-formats" }
 viewportkit-mesh = { path = "crates/viewportkit-mesh" }
 viewportkit-generators = { path = "crates/viewportkit-generators" }
 viewportkit-generators-derive = { path = "crates/viewportkit-generators-derive" }
+viewportkit-geometry = { path = "crates/viewportkit-geometry" }
 # The geometry core (viewportkit-geometry): Manifold in pure Rust, from our fork, pinned by
 # commit. Default features only: no `parallel`, a build runs on one thread.
 manifold-rust = { git = "https://github.com/h3ckman/manifold-rust", rev = "8eb0202b0d3223aa89f170e5475b657335139ec9" }
@@ -47,6 +49,11 @@ pollster = "0.4"
 syn = { version = "2", features = ["full"] }
 quote = "1"
 proc-macro2 = "1"
+# Text (viewportkit-text): shaping with the Rust port of HarfBuzz, outlines with ttf-parser
+# (which rustybuzz re-exports), and SHA-256 for a font's identity. rustybuzz 0.20 builds on Rust
+# 1.85.1.
+rustybuzz = "0.20.1"
+sha2 = { version = "0.10.9", default-features = false }
 # Tests: shaders validated without a GPU, snapshots read and written as PNG.
 naga = { version = "=26.0.0", features = ["wgsl-in"] }
 png = "0.17"
